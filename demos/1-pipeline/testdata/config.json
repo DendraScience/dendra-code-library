@@ -1,0 +1,15 @@
+{
+  "outputs": [
+    {
+      "name": "Avg",
+      "mappings": [
+        { "field": "AirTF_Avg", "unit": "degF" },
+        { "field": "AirTF_Avg_old", "unit": "degF" }
+      ]
+    },
+    { "name": "Min", "mappings": [{ "field": "AirTF_Min", "unit": "degF" }] },
+    { "name": "Max", "mappings": [{ "field": "AirTF_Max", "unit": "degF" }] }
+  ],
+  "datastream_unit": "degC",
+  "query_unit": "degF"
+}

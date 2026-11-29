@@ -1,0 +1,24 @@
+[
+  {
+    "name": "the sentinel becomes no value",
+    "input": [
+      { "name": "RecNbr", "value": { "integer": 7 } },
+      { "name": "AirTC_Avg", "value": { "double": -7999 } },
+      { "name": "RH_Avg", "value": { "double": 61.2 } }
+    ],
+    "want": [
+      { "name": "RecNbr", "value": { "integer": 7 } },
+      { "name": "AirTC_Avg", "value": null },
+      { "name": "RH_Avg", "value": { "double": 61.2 } }
+    ]
+  },
+  {
+    "name": "a record of only sentinels is rejected",
+    "input": [
+      { "name": "RecNbr", "value": { "integer": 8 } },
+      { "name": "AirTC_Avg", "value": { "double": -7999 } },
+      { "name": "RH_Avg", "value": { "double": -7999 } }
+    ],
+    "reject": true
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "kind": "function",
+  "reason": "A rating curve turns each stage reading into a discharge, using three per-datastream coefficients.",
+  "name": "rating-curve",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "meter",
+  "output_unit": "m**3/s",
+  "output_type": "DOUBLE",
+  "attributes": [
+    { "name": "Cr", "kind": "double_value", "required": true, "unit_name": "" },
+    { "name": "zero_flow", "kind": "double_value", "required": true, "unit_name": "" },
+    { "name": "exponent", "kind": "double_value", "required": true, "unit_name": "" }
+  ]
+}

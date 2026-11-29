@@ -1,0 +1,11 @@
+{
+  "kind": "unit_setting",
+  "reason": "Multiplying by 25.4 converts inches to millimeters, which Dendra does from the units alone.",
+  "name": "rain-mm",
+  "from_unit": "inch",
+  "to_unit": "millimeter",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

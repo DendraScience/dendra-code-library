@@ -1,0 +1,7 @@
+[
+  { "name": "below the limit is unchanged", "input": { "double": 50 }, "want": { "double": 50 } },
+  { "name": "a fraction is unchanged", "input": { "double": 55.5 }, "want": { "double": 55.5 } },
+  { "name": "clamps at 100", "input": { "double": 104 }, "want": { "double": 100 } },
+  { "name": "108 still clamps", "input": { "double": 108 }, "want": { "double": 100 } },
+  { "name": "above 108 is invalid", "input": { "double": 108.1 }, "want": { "special": "invalid" } }
+]

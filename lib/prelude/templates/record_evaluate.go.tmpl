@@ -1,0 +1,59 @@
+
+// outputType is the contract's output_type. Returning any other type traps.
+const outputType = {{.OutputConst}}
+
+type outHeader struct {
+	Bits   int64
+	Num    float64
+	StrLen int32
+	_      int32
+}
+
+var (
+	inHdr  valueHeader
+	outHdr outHeader
+	inStr  [4096]byte
+	outStr [4096]byte
+)
+
+//export dendra_in
+func exportIn() int32 { return int32(uintptr(unsafe.Pointer(&inHdr))) }
+
+//export dendra_in_str
+func exportInStr() int32 { return int32(uintptr(unsafe.Pointer(&inStr))) }
+
+//export dendra_out
+func exportOut() int32 { return int32(uintptr(unsafe.Pointer(&outHdr))) }
+
+//export dendra_out_str
+func exportOutStr() int32 { return int32(uintptr(unsafe.Pointer(&outStr))) }
+
+// evaluate returns 1 when it wrote a sample to the output header, 0 for
+// Null(), and 2 for a special value, with its kind in the header's Bits.
+//
+//export evaluate
+func exportEvaluate() int32 {
+	v := evaluate(readValue(&inHdr, inStr[:]), Context{TimeUnixMilli: inHdr.Time})
+	if v.Null() {
+		return 0
+	}
+	if v.typ == 0 {
+		outHdr.Bits = v.bits
+		return 2
+	}
+	if v.typ != outputType && !(isTime(outputType) && isTime(v.typ)) {
+		abort("evaluate returned " + typeName(v.typ) + "; the contract's output_type is " + typeName(outputType))
+	}
+	switch v.typ {
+	case FieldTypeDouble:
+		outHdr.Num = v.num
+	case FieldTypeString:
+		if len(v.str) > len(outStr) {
+			abort("output string is longer than 4096 bytes")
+		}
+		outHdr.StrLen = int32(copy(outStr[:], v.str))
+	default:
+		outHdr.Bits = v.bits
+	}
+	return 1
+}

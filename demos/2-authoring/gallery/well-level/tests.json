@@ -1,0 +1,32 @@
+[
+  {
+    "name": "with a calibration",
+    "input": { "double": 10 },
+    "attributes": {
+      "psi2meter": { "double": 0.703 },
+      "wellhead_height": { "value": 0.5, "unit": "meter" },
+      "cable_length": { "value": 30, "unit": "meter" },
+      "calibration": { "value": 0.12, "unit": "meter" }
+    },
+    "want": { "double": -22.35 }
+  },
+  {
+    "name": "without the optional calibration",
+    "input": { "double": 10 },
+    "attributes": {
+      "psi2meter": { "double": 0.703 },
+      "wellhead_height": { "value": 0.5, "unit": "meter" },
+      "cable_length": { "value": 30, "unit": "meter" }
+    },
+    "want": { "double": -22.47 }
+  },
+  {
+    "name": "the cable length is required",
+    "input": { "double": 10 },
+    "attributes": {
+      "psi2meter": { "double": 0.703 },
+      "wellhead_height": { "value": 0.5, "unit": "meter" }
+    },
+    "want_error": "\"cable_length\" is required"
+  }
+]

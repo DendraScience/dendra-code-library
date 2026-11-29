@@ -1,0 +1,211 @@
+// Package prelude writes the Go code compiled in front of an author file,
+// and the author guide that lists every name the author can use. Both come
+// from the contract, so a function's prelude never depends on one datastream.
+package prelude
+
+import (
+	"bytes"
+	"embed"
+	"fmt"
+	"go/format"
+	"strings"
+	"text/template"
+
+	"github.com/dendrascience/dendra-code-library/lib/abi"
+	"github.com/dendrascience/dendra-code-library/lib/contract"
+)
+
+// Version changes whenever generated code changes. It is part of the compile
+// cache key and is recorded on proposals.
+const Version = "3"
+
+//go:embed templates/*.tmpl
+var templateFS embed.FS
+
+var templates = template.Must(template.ParseFS(templateFS, "templates/*.tmpl"))
+
+// AuthorFile is the file name the author writes for a profile.
+func AuthorFile(p abi.Profile) string {
+	switch p {
+	case abi.ProfilePayloadTransform:
+		return "transform.go"
+	case abi.ProfileTestHarness:
+		return "tests.go"
+	default:
+		return "evaluate.go"
+	}
+}
+
+type attrData struct {
+	Index    int
+	Name     string
+	Accessor string
+	Kind     string
+	UnitName string
+	Required bool
+}
+
+type data struct {
+	Version       string
+	ProfileName   string
+	ProfileNumber int32
+	OutputConst   string
+	Attrs         []attrData
+	AttrSlots     int
+}
+
+// Render returns prelude.go for the contract.
+func Render(c contract.Contract) ([]byte, error) {
+	if err := c.Check(); err != nil {
+		return nil, err
+	}
+	p := c.Profile()
+	d := data{
+		Version:       Version,
+		ProfileName:   p.String(),
+		ProfileNumber: int32(p),
+		AttrSlots:     max(1, len(c.Attributes)),
+	}
+	for i, a := range c.Attributes {
+		d.Attrs = append(d.Attrs, attrData{
+			Index: i, Name: a.Name, Accessor: contract.AccessorName(a.Name),
+			Kind: a.Kind, UnitName: a.UnitName, Required: a.Required,
+		})
+	}
+	parts := []string{"value.go.tmpl"}
+	switch p {
+	case abi.ProfileRecordEvaluate:
+		d.OutputConst = "FieldType" + titleCase(c.OutputType)
+		parts = append(parts, "attributes.go.tmpl", "record_evaluate.go.tmpl")
+	case abi.ProfilePayloadTransform:
+		parts = append(parts, "attributes.go.tmpl", "payload_transform.go.tmpl")
+	case abi.ProfileTestHarness:
+		parts = append(parts, "test_harness.go.tmpl")
+	}
+	var buf bytes.Buffer
+	for _, name := range parts {
+		if err := templates.ExecuteTemplate(&buf, name, d); err != nil {
+			return nil, fmt.Errorf("prelude %s: %w", name, err)
+		}
+	}
+	out, err := format.Source(buf.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("prelude does not format (a template bug): %w", err)
+	}
+	return out, nil
+}
+
+func titleCase(s string) string {
+	s = strings.ToLower(s)
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// Entry is one line of the author guide.
+type Entry struct {
+	Name string // what the author types
+	Help string // one line
+}
+
+// Section groups guide entries.
+type Section struct {
+	Title   string
+	Entries []Entry
+}
+
+// Guide lists every name an author can use under this contract. The editor's
+// completion and the generator's system prompt both read it.
+func Guide(c contract.Contract) []Section {
+	p := c.Profile()
+	var g []Section
+	switch p {
+	case abi.ProfileRecordEvaluate:
+		g = append(g, Section{"The function you write", []Entry{
+			{"func evaluate(in Value, ctx Context) Value", fmt.Sprintf("Called once per value. Return a %s, Null() for no value, or Invalid() when the value can't be computed.", c.OutputType)},
+		}})
+	case abi.ProfilePayloadTransform:
+		g = append(g, Section{"The function you write", []Entry{
+			{"func transform(in Row, ctx Context) (Row, bool)", "Called once per inbound record. Return the rewritten row and true, or false to reject the record."},
+		}})
+	case abi.ProfileTestHarness:
+		g = append(g, Section{"The function you write", []Entry{
+			{"func tests(t *T)", "Declare examples and rules for one library function. Runs once."},
+		}})
+	}
+	values := []Entry{
+		{"Null()", "No value. Different from Double(0). Shows as a gap."},
+	}
+	if p != abi.ProfilePayloadTransform {
+		values = append(values, Entry{"Invalid()", "The value can't be computed for this input, such as a reading out of the sensor's range. Shown in the data as invalid, not as a gap."})
+	}
+	values = append(values,
+		Entry{"Double(v float64)", "A number."},
+		Entry{"Integer(v int64)", "A whole number."},
+		Entry{"Boolean(v bool)", "True or false."},
+		Entry{"String(v string)", "Text, at most 4096 bytes."},
+		Entry{"Time(unixMilli int64)", "A date and time, in milliseconds since 1970 UTC."},
+		Entry{"v.Null()", "True when v is no value."},
+	)
+	if p != abi.ProfilePayloadTransform {
+		values = append(values, Entry{"v.Invalid()", "True when v is Invalid()."})
+	}
+	values = append(values,
+		Entry{"v.Type()", "FieldTypeDouble, FieldTypeInteger, FieldTypeBoolean, FieldTypeString, FieldTypeDate, FieldTypeTime, or FieldTypeDatetime."},
+		Entry{"v.Double(), v.Integer(), v.Boolean(), v.String(), v.Time()", "The value as that type. Stops the function when v is Null(), Invalid(), or holds another type; Double() also reads an Integer."},
+	)
+	g = append(g, Section{"Values", values})
+	if p == abi.ProfilePayloadTransform {
+		g = append(g, Section{"Rows", []Entry{
+			{"in.Get(name)", "A field's value, or Null() when the row has no such field."},
+			{"in.Has(name)", "True when the row has the field."},
+			{"in.Names()", "The row's field names, in order."},
+			{"in.Set(name, v)", "Replace a field's value, or add the field."},
+			{"in.Delete(name)", "Remove a field."},
+			{"in.Rename(from, to)", "Rename a field and keep its place."},
+		}})
+	}
+	if p != abi.ProfileTestHarness {
+		ctx := []Entry{{"ctx.TimeUnixMilli", "The record time, in milliseconds since 1970 UTC."}}
+		for _, a := range c.Attributes {
+			help := fmt.Sprintf("Attribute %q (%s", a.Name, a.Kind)
+			if a.UnitName != "" {
+				help += ", in " + a.UnitName
+			}
+			if a.Required {
+				help += ", required"
+			} else {
+				help += ", optional: Null() when the datastream does not set it"
+			}
+			ctx = append(ctx, Entry{"ctx.Attributes." + contract.AccessorName(a.Name) + "()", help + ")."})
+		}
+		g = append(g, Section{"Context", ctx})
+	} else {
+		g = append(g, Section{"Test harness", []Entry{
+			{"t.Example(name, input)", "One case. Chain .Attr(name, v), .At(unixMilli), then one of the expectations."},
+			{".Want(v)", "Expect exactly v."},
+			{".WantNear(v, tolerance)", "Expect a number within tolerance of v."},
+			{".WantNull()", "Expect no value."},
+			{".WantInvalid()", "Expect Invalid()."},
+			{"t.Property(name, inputs, func(in, out Value) bool)", "A rule that must hold for every input. Chain .Attr and .At as for examples."},
+			{"Sweep(from, to, step)", "Double inputs from `from` to `to`, inclusive. At most 10,000."},
+			{"Values(v...)", "Exactly these inputs."},
+		}})
+	}
+	g = append(g, Section{"Also", []Entry{
+		{"log(msg string)", "Write a line to the test report. Dropped when the function runs in a query."},
+		{"math.*", "Go's math package is the only import allowed."},
+	}})
+	return g
+}
+
+// GuideMarkdown renders the guide for a person or a model to read.
+func GuideMarkdown(c contract.Contract) string {
+	var b strings.Builder
+	for _, s := range Guide(c) {
+		fmt.Fprintf(&b, "## %s\n\n", s.Title)
+		for _, e := range s.Entries {
+			fmt.Fprintf(&b, "- `%s`: %s\n", e.Name, e.Help)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}

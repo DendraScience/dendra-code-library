@@ -1,0 +1,1 @@
+{ "kind": "function", "rounds": 2, "passed": true, "feedback": ["these examples from the snippet fail", "doctest: 108.1 is missing"] }

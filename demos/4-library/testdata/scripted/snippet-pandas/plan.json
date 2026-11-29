@@ -1,0 +1,11 @@
+{
+  "kind": "refuse",
+  "reason": "Resampling to hourly means works on a whole series, not one value at a time; use an hourly aggregate when querying instead.",
+  "name": "hourly-mean",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

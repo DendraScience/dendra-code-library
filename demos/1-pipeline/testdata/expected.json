@@ -1,0 +1,18 @@
+{
+  "note": "With the function and offset 0.5 °C. A °F input comes out 0.9 °F higher. Record 4's Max is 150 °F (65.6 °C): the function traps, that one field is empty, and the fetch continues. Record 5's Avg and Min are below -40 °C: the function logs and returns no value.",
+  "datapoints": [
+    { "time": 1700000000000, "values": { "Avg": { "double": 50.9 }, "Min": { "double": 40.9 }, "Max": { "double": 60.9 } } },
+    { "time": 1700000600000, "values": { "Avg": { "double": 68.9 }, "Min": { "double": 60.9 }, "Max": { "double": 70.9 } } },
+    { "time": 1700001200000, "values": { "Avg": null, "Min": { "double": 30.9 }, "Max": null } },
+    { "time": 1700001800000, "values": { "Avg": { "double": 100.9 }, "Min": { "double": 90.9 }, "Max": null } },
+    { "time": 1700002400000, "values": { "Avg": null, "Min": null, "Max": { "double": -39.1 } } },
+    { "time": 1700003000000, "values": { "Avg": { "double": 41.9 }, "Min": { "double": 32.9 }, "Max": { "double": 50.9 } } },
+    { "time": 1700003600000, "values": { "Avg": { "double": 59.9 }, "Min": { "double": 50.9 }, "Max": { "double": 68.9 } } },
+    { "time": 1700004200000, "values": { "Avg": { "double": 77.9 }, "Min": null, "Max": { "double": 86.9 } } },
+    { "time": 1700004800000, "values": { "Avg": { "double": 32.9 }, "Min": { "double": 23.9 }, "Max": { "double": 41.9 } } },
+    { "time": 1700005400000, "values": { "Avg": { "double": 95.9 }, "Min": { "double": 86.9 }, "Max": { "double": 104.9 } } }
+  ],
+  "errors": [
+    { "time": 1700001800000, "output": "Max" }
+  ]
+}

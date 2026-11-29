@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "attributes": [],
+      "from_snippet": false,
+      "input": 55,
+      "name": "Typical value within range",
+      "tolerance": 0,
+      "want": 55,
+      "want_invalid": false,
+      "want_null": false
+    },
+    {
+      "attributes": [],
+      "from_snippet": false,
+      "input": 100,
+      "name": "Edge at 100 (no clamping needed)",
+      "tolerance": 0,
+      "want": 100,
+      "want_invalid": false,
+      "want_null": false
+    },
+    {
+      "attributes": [],
+      "from_snippet": false,
+      "input": 108,
+      "name": "Edge at 108 (clamped to 100)",
+      "tolerance": 0,
+      "want": 100,
+      "want_invalid": false,
+      "want_null": false
+    },
+    {
+      "attributes": [],
+      "from_snippet": false,
+      "input": 109,
+      "name": "Above 108 should be invalid",
+      "tolerance": 0,
+      "want": 0,
+      "want_invalid": true,
+      "want_null": false
+    }
+  ]
+}

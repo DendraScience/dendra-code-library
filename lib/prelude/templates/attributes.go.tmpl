@@ -1,0 +1,69 @@
+
+// Attributes has one method per name in the contract, in contract order.
+// A missing optional attribute reads as Null().
+type Attributes struct{}
+{{range .Attrs}}
+// {{.Accessor}} reads attribute "{{.Name}}" ({{.Kind}}{{if .UnitName}}, in {{.UnitName}}{{end}}{{if .Required}}, required{{end}}).
+func (Attributes) {{.Accessor}}() Value { return attrAt({{.Index}}) }
+{{end}}
+// Context is what a function knows besides its input.
+type Context struct {
+	// TimeUnixMilli is the record time, in milliseconds since 1970 UTC.
+	TimeUnixMilli int64
+	Attributes    Attributes
+}
+
+const (
+	attrN      = {{.AttrSlots}}
+	attrStrCap = 8192
+
+	kindBoolean       int32 = 1
+	kindDouble        int32 = 2
+	kindString        int32 = 3
+	kindValueWithUnit int32 = 6
+)
+
+type attributeSlot struct {
+	Kind    int32
+	StrOff  int32
+	Num0    float64
+	Num1    float64
+	StrLen  int32
+	UnitLen int32
+}
+
+var (
+	attrSlots [attrN]attributeSlot
+	attrStr   [attrStrCap]byte
+)
+
+// attrAt reads one slot. A value_with_unit reads as its magnitude: the host
+// checked its unit against the contract when it bound the slot.
+func attrAt(i int) Value {
+	s := attrSlots[i]
+	switch s.Kind {
+	case 0:
+		return Null()
+	case kindBoolean:
+		return Boolean(s.Num0 != 0)
+	case kindDouble, kindValueWithUnit:
+		return Double(s.Num0)
+	case kindString:
+		if s.StrOff < 0 || s.StrLen < 0 || int(s.StrOff)+int(s.StrLen) > len(attrStr) {
+			abort("attribute string")
+		}
+		return String(string(attrStr[s.StrOff : s.StrOff+s.StrLen]))
+	default:
+		abort("attribute kind")
+	}
+	return Null()
+}
+
+//export dendra_attr
+func exportAttr() int32 { return int32(uintptr(unsafe.Pointer(&attrSlots[0]))) }
+
+//export dendra_attr_len
+func exportAttrLen() int32 { return {{len .Attrs}} }
+
+//export dendra_attr_str
+func exportAttrStr() int32 { return int32(uintptr(unsafe.Pointer(&attrStr))) }

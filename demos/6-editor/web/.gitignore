@@ -1,0 +1,5 @@
+node_modules/
+dist/
+public/check.wasm
+public/wasm_exec.js
+test-fixtures/

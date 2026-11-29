@@ -1,0 +1,9 @@
+[
+  { "name": "below the limit is unchanged", "input": { "double": 50 }, "want": { "double": 50 } },
+  { "name": "a fraction is unchanged", "input": { "double": 55.5 }, "want": { "double": 55.5 } },
+  { "name": "exactly 100 is unchanged", "input": { "double": 100 }, "want": { "double": 100 } },
+  { "name": "clamps at 100", "input": { "double": 104 }, "want": { "double": 100 } },
+  { "name": "108 still clamps", "input": { "double": 108 }, "want": { "double": 100 } },
+  { "name": "above 108 is missing", "input": { "double": 108.1 }, "want": null },
+  { "name": "zero is a real value", "input": { "double": 0 }, "want": { "double": 0 } }
+]

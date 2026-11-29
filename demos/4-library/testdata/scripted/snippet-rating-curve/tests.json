@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {
+      "name": "linear curve at 3 m",
+      "input": 3,
+      "attributes": [{ "name": "Cr", "value": 2 }, { "name": "zero_flow", "value": 1 }, { "name": "exponent", "value": 1 }],
+      "want": 4, "want_null": false, "tolerance": 0, "from_snippet": false
+    },
+    {
+      "name": "below zero flow is missing",
+      "input": 0.5,
+      "attributes": [{ "name": "Cr", "value": 2 }, { "name": "zero_flow", "value": 1 }, { "name": "exponent", "value": 1 }],
+      "want": 0, "want_null": true, "tolerance": 0, "from_snippet": false
+    },
+    {
+      "name": "typical curve at 2 m",
+      "input": 2,
+      "attributes": [{ "name": "Cr", "value": 4.2 }, { "name": "zero_flow", "value": 0.5 }, { "name": "exponent", "value": 1.6 }],
+      "want": 8.0352, "want_null": false, "tolerance": 0.001, "from_snippet": false
+    }
+  ]
+}

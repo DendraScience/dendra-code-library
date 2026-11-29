@@ -1,0 +1,11 @@
+{
+  "type": "record_evaluate",
+  "output_type": "DOUBLE",
+  "input_unit_name": "meter",
+  "output_unit_name": "meter ** 3 / second",
+  "attributes": [
+    { "name": "Cr", "kind": "double_value", "required": true },
+    { "name": "zero_flow", "kind": "double_value", "required": true },
+    { "name": "exponent", "kind": "double_value", "required": true }
+  ]
+}

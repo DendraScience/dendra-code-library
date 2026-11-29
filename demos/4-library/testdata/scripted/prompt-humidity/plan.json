@@ -1,0 +1,12 @@
+{
+  "attributes": [],
+  "fields": [],
+  "from_unit": "",
+  "input_unit": "",
+  "kind": "function",
+  "name": "relative-humidity-clamp",
+  "output_type": "DOUBLE",
+  "output_unit": "",
+  "reason": "clamp relative humidity at 100% and invalidate values above 108%.",
+  "to_unit": ""
+}

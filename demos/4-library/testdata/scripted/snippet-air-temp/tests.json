@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "name": "doctest: 10.0 with offset 0.5",
+      "input": 10, "attributes": [{ "name": "offset", "value": 0.5 }],
+      "want": 10.5, "want_null": false, "tolerance": 0, "from_snippet": true
+    },
+    {
+      "name": "doctest: below -40 is missing",
+      "input": -45, "attributes": [{ "name": "offset", "value": 0.5 }],
+      "want": 0, "want_null": true, "tolerance": 0, "from_snippet": true
+    },
+    {
+      "name": "negative offset",
+      "input": 20, "attributes": [{ "name": "offset", "value": -1 }],
+      "want": 19, "want_null": false, "tolerance": 0, "from_snippet": false
+    }
+  ]
+}

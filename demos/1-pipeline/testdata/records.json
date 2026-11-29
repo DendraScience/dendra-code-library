@@ -1,0 +1,12 @@
+[
+  { "time": 1700000000000, "fields": { "AirTF_Avg": { "double": 50 }, "AirTF_Min": { "double": 40 }, "AirTF_Max": { "double": 60 } } },
+  { "time": 1700000600000, "fields": { "AirTF_Avg_old": { "double": 68 }, "AirTF_Min": { "double": 60 }, "AirTF_Max": { "double": 70 } } },
+  { "time": 1700001200000, "fields": { "AirTF_Min": { "double": 30 } } },
+  { "time": 1700001800000, "fields": { "AirTF_Avg": { "double": 100 }, "AirTF_Min": { "double": 90 }, "AirTF_Max": { "double": 150 } } },
+  { "time": 1700002400000, "fields": { "AirTF_Avg": { "double": -50 }, "AirTF_Min": { "double": -60 }, "AirTF_Max": { "double": -40 } } },
+  { "time": 1700003000000, "fields": { "AirTF_Avg": { "integer": 41 }, "AirTF_Min": { "integer": 32 }, "AirTF_Max": { "integer": 50 } } },
+  { "time": 1700003600000, "fields": { "AirTF_Avg": { "double": 59 }, "AirTF_Avg_old": { "double": 1000 }, "AirTF_Min": { "double": 50 }, "AirTF_Max": { "double": 68 } } },
+  { "time": 1700004200000, "fields": { "AirTF_Avg": null, "AirTF_Avg_old": { "double": 77 }, "AirTF_Min": null, "AirTF_Max": { "double": 86 } } },
+  { "time": 1700004800000, "fields": { "AirTF_Avg": { "double": 32 }, "AirTF_Min": { "double": 23 }, "AirTF_Max": { "double": 41 } } },
+  { "time": 1700005400000, "fields": { "AirTF_Avg": { "double": 95 }, "AirTF_Min": { "double": 86 }, "AirTF_Max": { "double": 104 } } }
+]

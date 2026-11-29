@@ -1,0 +1,6 @@
+{
+  "type": "record_evaluate",
+  "output_type": "DOUBLE",
+  "input_unit_name": "degC",
+  "output_unit_name": "degC"
+}

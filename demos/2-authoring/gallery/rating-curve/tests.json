@@ -1,0 +1,27 @@
+[
+  {
+    "name": "linear curve at 3 m",
+    "input": { "double": 3 },
+    "attributes": { "Cr": { "double": 2 }, "zero_flow": { "double": 1 }, "exponent": { "double": 1 } },
+    "want": { "double": 4 }
+  },
+  {
+    "name": "power curve at 2.5 m",
+    "input": { "double": 2.5 },
+    "attributes": { "Cr": { "double": 4.2 }, "zero_flow": { "double": 0.3 }, "exponent": { "double": 1.6 } },
+    "want": { "double": 14.829468 },
+    "tolerance": 1e-5
+  },
+  {
+    "name": "at zero flow is zero discharge",
+    "input": { "double": 0.3 },
+    "attributes": { "Cr": { "double": 4.2 }, "zero_flow": { "double": 0.3 }, "exponent": { "double": 1.6 } },
+    "want": { "double": 0 }
+  },
+  {
+    "name": "below zero flow is missing",
+    "input": { "double": 0.2 },
+    "attributes": { "Cr": { "double": 4.2 }, "zero_flow": { "double": 0.3 }, "exponent": { "double": 1.6 } },
+    "want": null
+  }
+]

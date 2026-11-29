@@ -1,0 +1,5 @@
+{
+  "cases": [
+    { "name": "2 becomes 51", "input": 2, "attributes": [], "want": 51, "want_null": false, "tolerance": 0, "from_snippet": false }
+  ]
+}

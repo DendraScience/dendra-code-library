@@ -1,0 +1,4 @@
+[
+  { "name": "zero unpacks to 903 hPa", "input": { "double": 0 }, "want": { "double": 903 } },
+  { "name": "a typical reading", "input": { "double": 60 }, "want": { "double": 1004.6949152542 }, "tolerance": 1e-6 }
+]

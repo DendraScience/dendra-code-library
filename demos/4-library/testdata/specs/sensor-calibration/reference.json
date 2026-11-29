@@ -1,0 +1,4 @@
+[
+  { "name": "2 becomes 51", "input": { "double": 2 }, "want": { "double": 51 } },
+  { "name": "zero stays zero", "input": { "double": 0 }, "want": { "double": 0 } }
+]

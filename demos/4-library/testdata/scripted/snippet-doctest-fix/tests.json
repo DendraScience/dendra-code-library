@@ -1,0 +1,7 @@
+{
+  "cases": [
+    { "name": "doctest: 104 clamps to 100", "input": 104, "attributes": [], "want": 100, "want_null": false, "tolerance": 0, "from_snippet": true },
+    { "name": "doctest: 108.1 is missing", "input": 108.1, "attributes": [], "want": 0, "want_null": true, "tolerance": 0, "from_snippet": true },
+    { "name": "50 is unchanged", "input": 50, "attributes": [], "want": 50, "want_null": false, "tolerance": 0, "from_snippet": false }
+  ]
+}

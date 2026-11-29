@@ -1,0 +1,1 @@
+clamp relative humidity at 100, and treat values above 108 as invalid

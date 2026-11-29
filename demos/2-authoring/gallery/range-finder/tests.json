@@ -1,0 +1,20 @@
+[
+  {
+    "name": "level is height minus range",
+    "input": { "double": 1.25 },
+    "attributes": { "height": { "value": 3.5, "unit": "meter" } },
+    "want": { "double": 2.25 }
+  },
+  {
+    "name": "the unit may be written another way",
+    "input": { "double": 1 },
+    "attributes": { "height": { "value": 3.5, "unit": "m" } },
+    "want": { "double": 2.5 }
+  },
+  {
+    "name": "a height in feet is refused before any value is computed",
+    "input": { "double": 1 },
+    "attributes": { "height": { "value": 11.5, "unit": "foot" } },
+    "want_error": "the function expects \"meter\""
+  }
+]

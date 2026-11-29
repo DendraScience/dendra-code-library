@@ -1,0 +1,11 @@
+[
+  { "name": "without calibration", "input": { "double": 10 },
+    "attributes": { "psi2meter": { "double": 0.703 }, "wellhead_height": { "double": 1.2 }, "cable_length": { "double": 15 } },
+    "want": { "double": -6.77 }, "tolerance": 1e-9 },
+  { "name": "with calibration", "input": { "double": 10 },
+    "attributes": { "psi2meter": { "double": 0.703 }, "wellhead_height": { "double": 1.2 }, "cable_length": { "double": 15 }, "calibration": { "double": 0.05 } },
+    "want": { "double": -6.72 }, "tolerance": 1e-9 },
+  { "name": "zero pressure", "input": { "double": 0 },
+    "attributes": { "psi2meter": { "double": 0.703 }, "wellhead_height": { "double": 1.2 }, "cable_length": { "double": 15 } },
+    "want": { "double": -13.8 }, "tolerance": 1e-9 }
+]

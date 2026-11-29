@@ -1,0 +1,11 @@
+{
+  "kind": "function",
+  "reason": "Undoes the transmitter's compression to recover millibars.",
+  "name": "bp-goes",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

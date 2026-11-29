@@ -1,0 +1,6 @@
+{
+  "cases": [
+    { "name": "zero decodes to 903", "input": 0, "attributes": [], "want": 903, "want_null": false, "tolerance": 0, "from_snippet": false },
+    { "name": "59 decodes to 1003", "input": 59, "attributes": [], "want": 1003, "want_null": false, "tolerance": 0, "from_snippet": false }
+  ]
+}

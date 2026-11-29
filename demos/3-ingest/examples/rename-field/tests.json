@@ -1,0 +1,26 @@
+[
+  {
+    "name": "new name becomes the old name, in place",
+    "input": [
+      { "name": "RecNbr", "value": { "integer": 101 } },
+      { "name": "AirTemp_C_Avg", "value": { "double": 21.3 } },
+      { "name": "RH_Avg", "value": { "double": 55 } }
+    ],
+    "want": [
+      { "name": "RecNbr", "value": { "integer": 101 } },
+      { "name": "AirTC_Avg", "value": { "double": 21.3 } },
+      { "name": "RH_Avg", "value": { "double": 55 } }
+    ]
+  },
+  {
+    "name": "records from before the change are untouched",
+    "input": [
+      { "name": "RecNbr", "value": { "integer": 100 } },
+      { "name": "AirTC_Avg", "value": { "double": 20.9 } }
+    ],
+    "want": [
+      { "name": "RecNbr", "value": { "integer": 100 } },
+      { "name": "AirTC_Avg", "value": { "double": 20.9 } }
+    ]
+  }
+]

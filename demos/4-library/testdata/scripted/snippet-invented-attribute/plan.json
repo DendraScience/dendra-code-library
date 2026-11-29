@@ -1,0 +1,14 @@
+{
+  "kind": "function",
+  "reason": "Undoes the transmitter's compression, with a configurable scale and offset.",
+  "name": "bp-goes",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": [
+    { "name": "scale", "kind": "double_value", "required": true, "unit_name": "" },
+    { "name": "offset", "kind": "double_value", "required": true, "unit_name": "" }
+  ]
+}

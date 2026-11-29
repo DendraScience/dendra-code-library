@@ -1,0 +1,14 @@
+[
+  { "name": "linear curve at 3 m", "input": { "double": 3 },
+    "attributes": { "Cr": { "double": 2 }, "zero_flow": { "double": 1 }, "exponent": { "double": 1 } },
+    "want": { "double": 4 } },
+  { "name": "typical curve at 2 m", "input": { "double": 2 },
+    "attributes": { "Cr": { "double": 4.2 }, "zero_flow": { "double": 0.5 }, "exponent": { "double": 1.6 } },
+    "want": { "double": 8.035174353942482 }, "tolerance": 1e-6 },
+  { "name": "below zero flow is missing", "input": { "double": 0.5 },
+    "attributes": { "Cr": { "double": 2 }, "zero_flow": { "double": 1 }, "exponent": { "double": 1 } },
+    "want": null },
+  { "name": "at zero flow is zero", "input": { "double": 1 },
+    "attributes": { "Cr": { "double": 2 }, "zero_flow": { "double": 1 }, "exponent": { "double": 1.6 } },
+    "want": { "double": 0 } }
+]

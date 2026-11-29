@@ -1,0 +1,11 @@
+{
+  "kind": "function",
+  "reason": "Clamps each humidity reading and drops bad ones; no attributes needed.",
+  "name": "rh-max",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "percent",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

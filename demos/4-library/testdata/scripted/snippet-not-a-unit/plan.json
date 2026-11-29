@@ -1,0 +1,11 @@
+{
+  "kind": "unit_setting",
+  "reason": "This converts inches to millimeters.",
+  "name": "rain-calibration",
+  "from_unit": "inch",
+  "to_unit": "millimeter",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

@@ -1,0 +1,5 @@
+version: tinygo version 0.43.0 darwin/arm64 (using go version go1.27.3 and LLVM version 22.1.4)
+command: tinygo build -o evaluate.wasm -target=wasm-unknown -scheduler=none -gc=conservative -no-debug .
+initialize: yes
+imports:
+(none)

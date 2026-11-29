@@ -1,0 +1,45 @@
+[
+  {
+    "name": "high flow uses the high curve",
+    "input": { "double": 2.0 },
+    "attributes": {
+      "stream_threshold": { "double": 1.5 }, "zero_flow": { "double": 0.2 },
+      "CrH": { "double": 6 }, "exponentH": { "double": 1.8 },
+      "CrL": { "double": 3 }, "exponentL": { "double": 1.3 }
+    },
+    "want": { "double": 17.2839005824 },
+    "tolerance": 1e-6
+  },
+  {
+    "name": "low flow uses the low curve",
+    "input": { "double": 1.0 },
+    "attributes": {
+      "stream_threshold": { "double": 1.5 }, "zero_flow": { "double": 0.2 },
+      "CrH": { "double": 6 }, "exponentH": { "double": 1.8 },
+      "CrL": { "double": 3 }, "exponentL": { "double": 1.3 }
+    },
+    "want": { "double": 2.2445962748 },
+    "tolerance": 1e-6
+  },
+  {
+    "name": "exactly at the threshold is low flow",
+    "input": { "double": 1.5 },
+    "attributes": {
+      "stream_threshold": { "double": 1.5 }, "zero_flow": { "double": 0.2 },
+      "CrH": { "double": 6 }, "exponentH": { "double": 1.8 },
+      "CrL": { "double": 1 }, "exponentL": { "double": 1 }
+    },
+    "want": { "double": 1.3 },
+    "tolerance": 1e-9
+  },
+  {
+    "name": "below zero flow is missing",
+    "input": { "double": 0.1 },
+    "attributes": {
+      "stream_threshold": { "double": 1.5 }, "zero_flow": { "double": 0.2 },
+      "CrH": { "double": 6 }, "exponentH": { "double": 1.8 },
+      "CrL": { "double": 3 }, "exponentL": { "double": 1.3 }
+    },
+    "want": null
+  }
+]

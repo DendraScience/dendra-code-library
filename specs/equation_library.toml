@@ -1,0 +1,58 @@
+# equation library
+
+[[Equation]]
+name="Fieldname coalesce"
+description="Fieldnames periodically are changed on dataloggers. To maintain the same datastream, use Field name Coalsece to toggle between the two fieldnames."
+calculation="if(va[1] is not null) { v = va[1] } elseif(va[2] is not null) { v = va[2] } else { v = va[3] }"
+
+[[Equation]]
+name="Unit conversion"
+description="Unit conversion is used if the units coming out of a datalogger are not the units desired for public use.  Common examples of this are Solar Radiation, which is often recorded in kilowatts for power systems, but are used in the scientific fields in watts. Requires an attribute to be set for the source unit and for the destination unit"
+calculation="vraw = Measurement(v,@{raw_unit}); v = vraw.convert_to(@{desired_unit})"
+
+[[Equation]]
+name="Sensor calibration"
+description="Sensors may require adjustment or conversion from default values. These are usually done at the datalogger, but this often is not possible."
+calculation="v = 25.5 * v"
+# this example converts a rain gauge with imperial unit diameter to a metric measurement.
+
+[[Equation]]
+name="Well water level, pressure transducer"
+description="Well water level, i.e. depth beneath the earth surface of the gorund water in negative meters, is calculated using several attributes: pressure to meters conversion, wellhead height, length of pressure transducer cable, and sometimes a calibration value."
+calculation="v = @{psi2meter} * va[3] + @{wellhead_height.value} - @{cable_length.value} +@{calibration.value}"
+
+[[Equation]]
+name="Barometric pressure GOES conversion"
+description="Used by UC Nature to compress barometric presssure into a restricted datatype required by the GOES transmitter. This equation returns the measurement to millibars/hectapascals."
+calculation="v = (v/0.59)+903"
+
+[[Equation]]
+name="Relative humidity, enforce maximum"
+description="Relative humidity sensors can legitimately have values greater than 100%, but it does not mean much. Standard practice is to enforce 100% as maximum. However, values greater than 110% are not valid."
+calculation="if(v > 108) { v = null } elseif (v > 100 && <= 108) { v = 100 }"
+
+[[Equation]]
+name="Discharge using ratings curve"
+description="Stream or river discharge calculated from stream stage using a polynomial ratings curve. Requires attributes to be set for Cr, zer_flow value, and exponent."
+calculation="v = @{Cr} * (v - @{zero_flow}) ^ @{exponent}"
+
+[[Equation]]
+name="Discharge using dual ratings curve (high & low flow)"
+description="Stream or river discharge calculated from stream stage using a polynomial ratings curve. Requires attributes to be set for Cr, zer_flow value, and exponent. Dual rating uses a gauge height threshold to shift between two ratings curves. Used in western US streams."
+calculation="if(v > @{stream_threshold}) { v = @{CrH} * (v - @{zero_flow}) ^ @{exponentH}; } else { v = @{CrL} * (v - @{zero_flow}) ^ @{exponentL}}"
+
+[[Equation]]
+name="Water, tide, & snow level by range finder"
+description="Sonic, laser, & radar range finders are used to determine water or snow levels. Requires attribute of height above ground at which sensor is positioned. Range is subtracted from height. Note: check the sign of the range value and adjust equation."
+calculation="v = @{height.value} - v"
+
+# TNC has a bunch of calculations. Unclear if they can be generalized.
+[[Equation]]
+name="TNC Volume from linear"
+description=""
+calculation="v = (pi*5184*va[1]*401.46)/231"
+
+[[Equation]]
+name="TNC iffy well temp & level?"
+description=""
+calculation="v = va[1] != null? va[1] : va[2]"

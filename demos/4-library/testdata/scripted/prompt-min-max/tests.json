@@ -1,0 +1,8 @@
+{
+  "cases": [
+    { "name": "inside is unchanged", "input": 5, "attributes": [{ "name": "min", "value": 0 }, { "name": "max", "value": 10 }], "want": 5, "want_null": false, "tolerance": 0, "from_snippet": false },
+    { "name": "below min is missing", "input": -1, "attributes": [{ "name": "min", "value": 0 }, { "name": "max", "value": 10 }], "want": 0, "want_null": true, "tolerance": 0, "from_snippet": false },
+    { "name": "above max is missing", "input": 11, "attributes": [{ "name": "min", "value": 0 }, { "name": "max", "value": 10 }], "want": 0, "want_null": true, "tolerance": 0, "from_snippet": false },
+    { "name": "the limits themselves are kept", "input": 10, "attributes": [{ "name": "min", "value": 0 }, { "name": "max", "value": 10 }], "want": 10, "want_null": false, "tolerance": 0, "from_snippet": false }
+  ]
+}

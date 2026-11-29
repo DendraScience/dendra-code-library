@@ -1,0 +1,14 @@
+{
+  "kind": "function",
+  "reason": "A range check with per-datastream limits needs a function with two attributes.",
+  "name": "range-check",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": [
+    { "name": "min", "kind": "double_value", "required": true, "unit_name": "" },
+    { "name": "max", "kind": "double_value", "required": true, "unit_name": "" }
+  ]
+}

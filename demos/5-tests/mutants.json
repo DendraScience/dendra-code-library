@@ -1,0 +1,15 @@
+[
+  { "function": "rh-max", "name": "limit off by one", "replace": "rh > 100", "with": "rh > 101" },
+  { "function": "rh-max", "name": "zero instead of invalid", "replace": "return Invalid()", "with": "return Double(0)" },
+  { "function": "rh-max", "name": "bad-reading threshold moved", "replace": "rh > 108", "with": "rh > 110" },
+  { "function": "rh-max", "name": "clamps to the wrong value", "replace": "return Double(100)", "with": "return Double(108)" },
+
+  { "function": "rating-curve", "name": "exponent ignored", "replace": "a.Exponent().Double()))", "with": "1.5))" },
+  { "function": "rating-curve", "name": "zero instead of missing", "replace": "return Null()", "with": "return Double(0)" },
+  { "function": "rating-curve", "name": "sign flipped", "replace": "stage-a.ZeroFlow().Double()", "with": "stage+a.ZeroFlow().Double()" },
+  { "function": "rating-curve", "name": "missing at zero flow too", "replace": "stage < a.ZeroFlow().Double()", "with": "stage <= a.ZeroFlow().Double()" },
+
+  { "function": "range-finder", "name": "sign flipped", "replace": "height.Double() - in.Double()", "with": "in.Double() - height.Double()" },
+  { "function": "range-finder", "name": "off by a centimetre", "replace": "height.Double() - in.Double()", "with": "height.Double() - in.Double() + 0.01" },
+  { "function": "range-finder", "name": "height hard-coded", "replace": "height.Double() - in.Double()", "with": "3.5 - in.Double()" }
+]

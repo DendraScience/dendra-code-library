@@ -1,0 +1,5 @@
+[
+  { "name": "height minus distance", "input": { "double": 1.25 }, "attributes": { "height": { "value": 3.5, "unit": "meter" } }, "want": { "double": 2.25 } },
+  { "name": "distance equal to height is zero", "input": { "double": 3.5 }, "attributes": { "height": { "value": 3.5, "unit": "meter" } }, "want": { "double": 0 } },
+  { "name": "another mounting height", "input": { "double": 0.4 }, "attributes": { "height": { "value": 5, "unit": "meter" } }, "want": { "double": 4.6 }, "tolerance": 1e-9 }
+]

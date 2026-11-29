@@ -1,0 +1,13 @@
+{
+  "kind": "function",
+  "reason": "Adds a per-sensor calibration offset and screens out-of-range readings, one value at a time.",
+  "name": "air-temp-correction",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "degC",
+  "output_type": "DOUBLE",
+  "attributes": [
+    { "name": "offset", "kind": "double_value", "required": true, "unit_name": "" }
+  ]
+}

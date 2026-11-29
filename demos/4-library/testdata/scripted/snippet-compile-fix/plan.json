@@ -1,0 +1,11 @@
+{
+  "kind": "function",
+  "reason": "Decodes the transmitter's compressed pressure back to millibars; the offset makes it more than a unit conversion.",
+  "name": "bp-goes",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

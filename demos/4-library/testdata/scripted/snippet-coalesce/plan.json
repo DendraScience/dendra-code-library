@@ -1,0 +1,11 @@
+{
+  "kind": "coalesce",
+  "reason": "It only picks the first field that has a value.",
+  "name": "level",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": ["primary", "backup"],
+  "input_unit": "",
+  "output_type": "DOUBLE",
+  "attributes": []
+}

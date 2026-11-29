@@ -1,0 +1,9 @@
+{
+  "type": "record_evaluate",
+  "output_type": "DOUBLE",
+  "input_unit_name": "meter",
+  "output_unit_name": "meter",
+  "attributes": [
+    { "name": "height", "kind": "value_with_unit", "unit_name": "meter", "required": true }
+  ]
+}

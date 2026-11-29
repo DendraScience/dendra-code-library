@@ -1,0 +1,191 @@
+
+// Row is one inbound record: field names and their values, in order.
+type Row struct {
+	names  []string
+	values []Value
+}
+
+// Get returns the field's value, or Null() when the row has no such field.
+func (r Row) Get(name string) Value {
+	if i := r.index(name); i >= 0 {
+		return r.values[i]
+	}
+	return Null()
+}
+
+// Has reports whether the row has the field, even if its value is Null().
+func (r Row) Has(name string) bool { return r.index(name) >= 0 }
+
+// Names lists the row's fields in order.
+func (r Row) Names() []string { return r.names }
+
+// Set replaces a field's value, or adds the field at the end.
+func (r *Row) Set(name string, v Value) {
+	if i := r.index(name); i >= 0 {
+		r.values[i] = v
+		return
+	}
+	r.names = append(r.names, name)
+	r.values = append(r.values, v)
+}
+
+// Delete removes a field. Deleting a missing field does nothing.
+func (r *Row) Delete(name string) {
+	i := r.index(name)
+	if i < 0 {
+		return
+	}
+	r.names = append(r.names[:i], r.names[i+1:]...)
+	r.values = append(r.values[:i], r.values[i+1:]...)
+}
+
+// Rename changes a field's name and keeps its place. Renaming a missing
+// field does nothing.
+func (r *Row) Rename(from, to string) {
+	if from != to && r.index(from) >= 0 {
+		r.Delete(to)
+		r.names[r.index(from)] = to
+	}
+}
+
+func (r Row) index(name string) int {
+	for i, n := range r.names {
+		if n == name {
+			return i
+		}
+	}
+	return -1
+}
+
+const (
+	rowCap    = 64
+	rowStrCap = 16384
+)
+
+// rowHeader is 16 bytes: field count, then the record time.
+type rowHeader struct {
+	Len  int32
+	_    int32
+	Time int64
+}
+
+// rowSlot is 40 bytes: one field's name and Value. Name and string text sit
+// in the row's string area.
+type rowSlot struct {
+	Type    int32
+	NameOff int32
+	NameLen int32
+	StrOff  int32
+	StrLen  int32
+	_       int32
+	Bits    int64
+	Num     float64
+}
+
+var (
+	rowInHdr  rowHeader
+	rowIn     [rowCap]rowSlot
+	rowInStr  [rowStrCap]byte
+	rowOutHdr rowHeader
+	rowOut    [rowCap]rowSlot
+	rowOutStr [rowStrCap]byte
+)
+
+//export dendra_row_in
+func exportRowIn() int32 { return int32(uintptr(unsafe.Pointer(&rowInHdr))) }
+
+//export dendra_row_in_slots
+func exportRowInSlots() int32 { return int32(uintptr(unsafe.Pointer(&rowIn[0]))) }
+
+//export dendra_row_in_str
+func exportRowInStr() int32 { return int32(uintptr(unsafe.Pointer(&rowInStr))) }
+
+//export dendra_row_out
+func exportRowOut() int32 { return int32(uintptr(unsafe.Pointer(&rowOutHdr))) }
+
+//export dendra_row_out_slots
+func exportRowOutSlots() int32 { return int32(uintptr(unsafe.Pointer(&rowOut[0]))) }
+
+//export dendra_row_out_str
+func exportRowOutStr() int32 { return int32(uintptr(unsafe.Pointer(&rowOutStr))) }
+
+// transform returns 1 when it wrote the rewritten row, 0 to reject the row.
+//
+//export transform
+func exportTransform() int32 {
+	out, keep := transform(readRow(), Context{TimeUnixMilli: rowInHdr.Time})
+	if !keep {
+		return 0
+	}
+	writeRow(out)
+	return 1
+}
+
+func readRow() Row {
+	n := int(rowInHdr.Len)
+	if n < 0 || n > rowCap {
+		abort("row field count")
+	}
+	r := Row{names: make([]string, n), values: make([]Value, n)}
+	for i := 0; i < n; i++ {
+		s := &rowIn[i]
+		r.names[i] = rowText(s.NameOff, s.NameLen)
+		switch t := FieldType(s.Type); t {
+		case 0:
+			r.values[i] = Null()
+		case FieldTypeBoolean:
+			r.values[i] = Boolean(s.Bits != 0)
+		case FieldTypeInteger:
+			r.values[i] = Integer(s.Bits)
+		case FieldTypeDouble:
+			r.values[i] = Double(s.Num)
+		case FieldTypeString:
+			r.values[i] = String(rowText(s.StrOff, s.StrLen))
+		case FieldTypeDate, FieldTypeTime, FieldTypeDatetime:
+			r.values[i] = Value{typ: t, bits: s.Bits}
+		default:
+			abort("row field type")
+		}
+	}
+	return r
+}
+
+func rowText(off, n int32) string {
+	if off < 0 || n < 0 || int(off)+int(n) > rowStrCap {
+		abort("row string")
+	}
+	return string(rowInStr[off : off+n])
+}
+
+func writeRow(r Row) {
+	if len(r.names) > rowCap {
+		abort("transform returned more than 64 fields")
+	}
+	off := int32(0)
+	put := func(s string) (int32, int32) {
+		if int(off)+len(s) > rowStrCap {
+			abort("transform output strings exceed 16384 bytes")
+		}
+		start := off
+		off += int32(copy(rowOutStr[off:], s))
+		return start, int32(len(s))
+	}
+	for i, name := range r.names {
+		v := r.values[i]
+		if v.Invalid() {
+			abort("field " + name + " is Invalid(); a table can't store it. Delete the field, or set it to Null()")
+		}
+		s := rowSlot{Type: int32(v.typ)}
+		s.NameOff, s.NameLen = put(name)
+		switch v.typ {
+		case FieldTypeDouble:
+			s.Num = v.num
+		case FieldTypeString:
+			s.StrOff, s.StrLen = put(v.str)
+		default:
+			s.Bits = v.bits
+		}
+		rowOut[i] = s
+	}
+	rowOutHdr.Len = int32(len(r.names))
+}

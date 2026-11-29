@@ -1,0 +1,4 @@
+[
+  { "name": "before recalibration is corrected", "input": { "double": 20 }, "time": 1717199999999, "want": { "double": 20.5 } },
+  { "name": "from the recalibration on is unchanged", "input": { "double": 20 }, "time": 1717200000000, "want": { "double": 20 } }
+]

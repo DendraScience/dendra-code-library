@@ -1,0 +1,6 @@
+{
+  "cases": [
+    { "name": "height minus range", "input": 1.25, "attributes": [{ "name": "height", "value": 3.5 }], "want": 2.25, "want_null": false, "tolerance": 0, "from_snippet": false },
+    { "name": "range equal to height is zero", "input": 3.5, "attributes": [{ "name": "height", "value": 3.5 }], "want": 0, "want_null": false, "tolerance": 0, "from_snippet": false }
+  ]
+}

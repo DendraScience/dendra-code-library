@@ -1,0 +1,1 @@
+water level from a range finder: the sensor's mounting height above the ground minus the measured range

@@ -1,0 +1,4 @@
+[
+  { "name": "level 1", "input": { "double": 1 }, "want": { "double": 28303.827317339656 }, "tolerance": 1e-6 },
+  { "name": "level 0.5", "input": { "double": 0.5 }, "want": { "double": 14151.913658669828 }, "tolerance": 1e-6 }
+]

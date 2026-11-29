@@ -1,0 +1,5 @@
+[
+  { "name": "inside is unchanged", "input": { "double": 5 }, "attributes": { "min": { "double": 0 }, "max": { "double": 10 } }, "want": { "double": 5 } },
+  { "name": "below min is missing", "input": { "double": -1 }, "attributes": { "min": { "double": 0 }, "max": { "double": 10 } }, "want": null },
+  { "name": "above max is missing", "input": { "double": 11 }, "attributes": { "min": { "double": 0 }, "max": { "double": 10 } }, "want": null }
+]

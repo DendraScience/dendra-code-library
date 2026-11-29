@@ -1,0 +1,24 @@
+[
+  {
+    "name": "adds dew point at the end",
+    "input": [
+      { "name": "AirTC_Avg", "value": { "double": 20 } },
+      { "name": "RH_Avg", "value": { "double": 50 } }
+    ],
+    "want": [
+      { "name": "AirTC_Avg", "value": { "double": 20 } },
+      { "name": "RH_Avg", "value": { "double": 50 } },
+      { "name": "DewPoint_C", "value": { "double": 9.255174598981256 } }
+    ]
+  },
+  {
+    "name": "missing humidity gives no dew point",
+    "input": [
+      { "name": "AirTC_Avg", "value": { "double": 20 } }
+    ],
+    "want": [
+      { "name": "AirTC_Avg", "value": { "double": 20 } },
+      { "name": "DewPoint_C", "value": null }
+    ]
+  }
+]

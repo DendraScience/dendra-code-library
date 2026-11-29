@@ -1,0 +1,11 @@
+[
+  { "name": "high flow above the threshold", "input": { "double": 3 },
+    "attributes": { "zero_flow": { "double": 0.5 }, "stream_threshold": { "double": 2 }, "CrH": { "double": 5 }, "exponentH": { "double": 1.5 }, "CrL": { "double": 3 }, "exponentL": { "double": 1.2 } },
+    "want": { "double": 19.76423537605237 }, "tolerance": 1e-6 },
+  { "name": "low flow below the threshold", "input": { "double": 1.5 },
+    "attributes": { "zero_flow": { "double": 0.5 }, "stream_threshold": { "double": 2 }, "CrH": { "double": 5 }, "exponentH": { "double": 1.5 }, "CrL": { "double": 3 }, "exponentL": { "double": 1.2 } },
+    "want": { "double": 3 }, "tolerance": 1e-9 },
+  { "name": "exactly at the threshold is low flow", "input": { "double": 2 },
+    "attributes": { "zero_flow": { "double": 0.5 }, "stream_threshold": { "double": 2 }, "CrH": { "double": 5 }, "exponentH": { "double": 1.5 }, "CrL": { "double": 3 }, "exponentL": { "double": 1 } },
+    "want": { "double": 4.5 }, "tolerance": 1e-9 }
+]

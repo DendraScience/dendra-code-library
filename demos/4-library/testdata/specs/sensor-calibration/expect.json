@@ -1,0 +1,1 @@
+{ "kind": "function", "note": "25.5 is a calibration factor, not inches to millimeters (25.4). A unit_setting answer must be overruled by the pint check." }

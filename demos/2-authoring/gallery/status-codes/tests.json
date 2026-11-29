@@ -1,0 +1,6 @@
+[
+  { "name": "a number passes through", "input": { "double": 31.5 }, "want": { "double": 31.5 } },
+  { "name": "a whole number becomes a double", "input": { "integer": 42 }, "want": { "double": 42 } },
+  { "name": "OVR is the top of the range", "input": { "string": "OVR" }, "want": { "double": 100 } },
+  { "name": "ERR is invalid", "input": { "string": "ERR" }, "want": { "special": "invalid" } }
+]

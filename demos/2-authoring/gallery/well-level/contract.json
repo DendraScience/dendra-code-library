@@ -1,0 +1,12 @@
+{
+  "type": "record_evaluate",
+  "output_type": "DOUBLE",
+  "input_unit_name": "psi",
+  "output_unit_name": "meter",
+  "attributes": [
+    { "name": "psi2meter", "kind": "double_value", "required": true },
+    { "name": "wellhead_height", "kind": "value_with_unit", "unit_name": "meter", "required": true },
+    { "name": "cable_length", "kind": "value_with_unit", "unit_name": "meter", "required": true },
+    { "name": "calibration", "kind": "value_with_unit", "unit_name": "meter" }
+  ]
+}

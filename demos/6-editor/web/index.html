@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Function editor · Dendra code library</title>
+  </head>
+  <body>
+    <header class="top">
+      <div class="crumbs"><span class="brand">Dendra</span><span>Code library</span><span class="here" id="fn-title">New function</span></div>
+      <nav class="start" aria-label="Start from">
+        <span class="label">Start from</span>
+        <button type="button" id="start-description" disabled>A description</button>
+        <button type="button" id="start-code" disabled>Pasted code</button>
+        <label class="pick">
+          <span class="sr-only">Library function</span>
+          <select id="library"></select>
+        </label>
+      </nav>
+    </header>
+
+    <main class="grid">
+      <aside class="contract" aria-labelledby="contract-h">
+        <h2 id="contract-h">Contract</h2>
+        <p class="lede" id="fn-summary"></p>
+        <label class="field">
+          <span>Returns</span>
+          <select id="output-type">
+            <option>DOUBLE</option><option>INTEGER</option><option>BOOLEAN</option><option>STRING</option>
+            <option>DATE</option><option>TIME</option><option>DATETIME</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Input unit <em>optional</em></span>
+          <input id="input-unit" placeholder="e.g. meter" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Output unit <em>optional</em></span>
+          <input id="output-unit" placeholder="e.g. meter ** 3 / second" spellcheck="false" />
+        </label>
+        <p class="note">Dendra converts readings into the input unit before calling the function, and converts the result from the output unit to the datastream’s. Leave blank when no conversion is needed.</p>
+        <h3>Attributes</h3>
+        <p class="note">Values set on each datastream, such as coefficients. Your code reads them as <code>ctx.Attributes.Name()</code>.</p>
+        <ul id="attributes" class="attrs"></ul>
+        <button type="button" class="ghost" id="add-attr">Add attribute</button>
+        <p class="contract-error" id="contract-error" role="alert"></p>
+      </aside>
+
+      <section class="work" aria-label="Code">
+        <div class="file-tab"><span id="file-name">evaluate.go</span><span class="file-hint">The setup code Dendra adds around this file is hidden.</span></div>
+        <div id="origin" class="origin" hidden>
+          <div class="origin-head">
+            <span id="origin-text"></span>
+            <button type="button" class="link" id="origin-toggle" aria-expanded="false" aria-controls="origin-detail">Show request</button>
+          </div>
+          <p id="origin-stale" class="origin-stale" hidden>You’ve changed the code since it was written, so the request may no longer describe it.</p>
+          <div id="origin-detail" hidden>
+            <pre id="origin-request"></pre>
+            <ul id="origin-notes"></ul>
+          </div>
+        </div>
+        <div id="editor" class="editor"></div>
+        <div class="ask">
+          <input disabled placeholder="Ask AI to change it, e.g. “return no value below 0.2 m”" aria-label="Ask AI to change the code" />
+          <span class="pill">Coming later</span>
+        </div>
+        <div class="panel">
+          <div class="tabs" role="tablist">
+            <button role="tab" id="tab-problems" aria-selected="true" aria-controls="problems">Problems <span class="count" id="problem-count">0</span></button>
+            <button role="tab" id="tab-examples" aria-selected="false" aria-controls="examples">Examples <span class="count" id="example-count">–</span></button>
+          </div>
+          <div id="problems" role="tabpanel" class="tabpanel"></div>
+          <div id="examples" role="tabpanel" class="tabpanel" hidden></div>
+        </div>
+      </section>
+
+      <aside class="observe" aria-label="Try the function">
+        <h2>Response</h2>
+        <div class="curve-wrap">
+          <svg id="curve" role="img" aria-label="Function output plotted against input"></svg>
+          <p class="curve-empty" id="curve-empty"></p>
+        </div>
+        <div class="range">
+          <label>From <input id="range-from" type="number" step="any" /></label>
+          <label>to <input id="range-to" type="number" step="any" /></label>
+        </div>
+        <p class="legend"><span class="dot pass"></span>example passes <span class="dot fail"></span>fails <span class="sq"></span>expects no value <span class="inv-tick"></span>invalid</p>
+        <p class="legend-note" id="curve-hidden"></p>
+
+        <h2>Try it</h2>
+        <div class="try">
+          <label class="field"><span>Input</span><input id="try-input" spellcheck="false" /></label>
+          <div class="arrow" aria-hidden="true">→</div>
+          <output id="try-output" class="try-out">–</output>
+        </div>
+        <p class="try-detail" id="try-detail"></p>
+        <div id="try-attrs" class="try-attrs"></div>
+        <button type="button" class="ghost" id="save-example" disabled>Keep as an example</button>
+
+        <details class="guide">
+          <summary>What you can use</summary>
+          <div id="guide"></div>
+        </details>
+      </aside>
+    </main>
+
+    <footer class="lamps" aria-live="polite">
+      <span class="lamp" id="lamp-check"><i></i><b>Checked</b><span class="lamp-note">as you type</span></span>
+      <span class="lamp" id="lamp-build"><i></i><b>Built</b><span class="lamp-note">TinyGo on the server</span></span>
+      <span class="lamp" id="lamp-examples"><i></i><b>Examples</b><span class="lamp-note">–</span></span>
+      <span class="spacer"></span>
+      <button type="button" class="primary" disabled title="Saving a revision is part of the catalog API">Save</button>
+    </footer>
+    <dialog id="start-dialog" class="start-dialog" aria-labelledby="start-title">
+      <form id="start-form" method="dialog">
+        <h2 id="start-title">Start from a description</h2>
+        <p class="lede" id="start-lede"></p>
+        <textarea id="start-text" rows="7" aria-labelledby="start-title"></textarea>
+        <div class="start-samples"><span class="label">Try</span><span id="start-samples"></span></div>
+        <ol id="start-steps" class="steps" hidden></ol>
+        <div id="start-result" class="start-result" role="status" hidden></div>
+        <p id="start-error" class="start-error" role="alert"></p>
+        <div class="start-foot">
+          <span id="start-model" class="model"></span>
+          <span class="spacer"></span>
+          <button type="button" class="ghost" id="start-close">Cancel</button>
+          <button type="submit" class="primary" id="start-go">Write the function</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

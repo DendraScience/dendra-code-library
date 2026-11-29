@@ -1,0 +1,16 @@
+{
+  "note": "Same records and config with no function. °F goes to the datastream unit (°C) and back to the query unit (°F), so values come out as they went in. INTEGER inputs widen to DOUBLE because a unit conversion ran. Nothing traps and nothing is dropped below -40.",
+  "datapoints": [
+    { "time": 1700000000000, "values": { "Avg": { "double": 50 }, "Min": { "double": 40 }, "Max": { "double": 60 } } },
+    { "time": 1700000600000, "values": { "Avg": { "double": 68 }, "Min": { "double": 60 }, "Max": { "double": 70 } } },
+    { "time": 1700001200000, "values": { "Avg": null, "Min": { "double": 30 }, "Max": null } },
+    { "time": 1700001800000, "values": { "Avg": { "double": 100 }, "Min": { "double": 90 }, "Max": { "double": 150 } } },
+    { "time": 1700002400000, "values": { "Avg": { "double": -50 }, "Min": { "double": -60 }, "Max": { "double": -40 } } },
+    { "time": 1700003000000, "values": { "Avg": { "double": 41 }, "Min": { "double": 32 }, "Max": { "double": 50 } } },
+    { "time": 1700003600000, "values": { "Avg": { "double": 59 }, "Min": { "double": 50 }, "Max": { "double": 68 } } },
+    { "time": 1700004200000, "values": { "Avg": { "double": 77 }, "Min": null, "Max": { "double": 86 } } },
+    { "time": 1700004800000, "values": { "Avg": { "double": 32 }, "Min": { "double": 23 }, "Max": { "double": 41 } } },
+    { "time": 1700005400000, "values": { "Avg": { "double": 95 }, "Min": { "double": 86 }, "Max": { "double": 104 } } }
+  ],
+  "errors": []
+}

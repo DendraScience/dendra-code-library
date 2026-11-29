@@ -1,0 +1,13 @@
+{
+  "kind": "function",
+  "reason": "The level depends on a per-site mounting height, so it needs a function with one attribute.",
+  "name": "range-finder",
+  "from_unit": "",
+  "to_unit": "",
+  "fields": [],
+  "input_unit": "meter",
+  "output_type": "DOUBLE",
+  "attributes": [
+    { "name": "height", "kind": "value_with_unit", "required": true, "unit_name": "meter" }
+  ]
+}

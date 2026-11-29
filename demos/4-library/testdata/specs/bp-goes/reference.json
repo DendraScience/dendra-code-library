@@ -1,0 +1,5 @@
+[
+  { "name": "zero decodes to 903", "input": { "double": 0 }, "want": { "double": 903 } },
+  { "name": "59 decodes to 1003", "input": { "double": 59 }, "want": { "double": 1003 } },
+  { "name": "30", "input": { "double": 30 }, "want": { "double": 953.8474576271186 }, "tolerance": 1e-6 }
+]
