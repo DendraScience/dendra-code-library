@@ -221,32 +221,34 @@ Details: [demos/6-editor/RESULT.md](../demos/6-editor/RESULT.md).
 ## Layout
 
 ```text
-lib/               Building blocks, written as the API would import them
-  abi/             shared numbers: ABI version, profiles, field types
-  contract/        contract.json
+lib/               Building blocks. abi, contract, prelude, check, compile, host, and cases
+                   are the packages another service imports. The rest support the demos.
+  abi/             field types, profiles, Value. Numbers come from the API protos.
+  contract/        contract.json, and the same fields on a FunctionDefinition
   prelude/         prelude templates and the author guide
+  check/           go/types plus the source rules, also built for the browser
   compile/         TinyGo, offline, with pinned flags and a cache
   host/            the wazero host
-  units/           pint-go for the host
+  cases/           tests.json, and a record_evaluate FunctionTestCase
+  units/           pint-go for the demos
   pipeline/        records to datapoints
-  cases/           tests.json case lists
   harness/         tests.go test scripts
   library/         a code library in a folder
   generate/        snippet or prompt to proposal
   kit/             test helper wiring the compiler and host together
+wasm/              browser build of lib/check (build.sh)
 demos/
   1-pipeline/      fixture and the million-record timing
   2-authoring/     gallery/ of eight functions (each its own go.mod)
   3-ingest/        examples/ of transforms
   4-library/       codelib/ CLI, generator tests, testdata/ for scripted and live runs
   5-tests/         scripts/ written by hand, mutants.json, generated-script tests
-  6-editor/        typecheck/ (browser checker), server/, web/ (the Monaco page)
+  6-editor/        server/ and web/ (the Monaco page). The checker is lib/check.
 tinygo/            Foundation checks. Own Go module.
 specs/             Real expressions from the old system. Test material.
-assemblyscript/    An earlier experiment. Frozen.
 ```
 
-`lib/` and `demos/` share one Go module at the repo root, which uses Go 1.27.4 (fantasy needs it). Guests are compiled in a scratch folder with their own `go.mod`, so TinyGo's Go version doesn't constrain the root module. Folders of guest source (gallery functions, test scripts, examples) have their own `go.mod` so the root build skips them. pint-go comes from the sibling checkout through a `replace`.
+`lib/` and `demos/` share one Go module at the repo root, which uses Go 1.27.4 (fantasy needs it). Guests are compiled in a scratch folder with their own `go.mod`, so TinyGo's Go version doesn't constrain the root module. Folders of guest source (gallery functions, test scripts, examples) have their own `go.mod` so the root build skips them. pint-go is a required module, pinned to the version the API uses.
 
 Each demo folder has a `README.md` (what it shows, how to run it) and a `RESULT.md` (what happened, the numbers, and the sentences that went into the design docs).
 

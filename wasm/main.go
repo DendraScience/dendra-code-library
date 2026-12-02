@@ -13,11 +13,11 @@ import (
 	"encoding/json"
 	"syscall/js"
 
-	"github.com/dendrascience/dendra-code-library/demos/6-editor/typecheck"
+	"github.com/dendrascience/dendra-code-library/lib/check"
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
-var checker *typecheck.Checker
+var checker *check.Checker
 
 func jsonOf(v any) string {
 	b, _ := json.Marshal(v)
@@ -31,7 +31,7 @@ func main() {
 			if err := json.Unmarshal([]byte(args[0].String()), &c); err != nil {
 				return jsonOf(map[string]string{"error": err.Error()})
 			}
-			k, err := typecheck.New(c)
+			k, err := check.New(c)
 			if err != nil {
 				return jsonOf(map[string]string{"error": err.Error()})
 			}

@@ -1,4 +1,4 @@
-package typecheck
+package check
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
-const gallery = "../../2-authoring/gallery"
+const gallery = "../../demos/2-authoring/gallery"
 
 func load(t testing.TB, name string) (*Checker, []byte) {
 	t.Helper()

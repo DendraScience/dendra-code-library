@@ -66,6 +66,8 @@ type Module struct {
 }
 
 // Exports each profile must have, all () -> i32 unless listed in params.
+// ProfileDatapointEvaluate (FunctionType 2) is absent on purpose: that
+// pipeline has no prelude yet, so there is no export list to require.
 var requiredExports = map[abi.Profile][]string{
 	abi.ProfileRecordEvaluate: {
 		"dendra_abi", "dendra_profile", "evaluate",

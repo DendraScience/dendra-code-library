@@ -8,8 +8,8 @@ import "math"
 // The attribute slots are not part of that check.
 const ratingNotBefore int64 = 1_577_836_800_000
 
-// dischargeUsingRatingsCurve from assemblyscript/assembly/index.ts,
-// plus shift and site. shift is added to the stage when it is present.
+// dischargeUsingRatingsCurve, plus shift and site. shift is added
+// to the stage when it is present.
 // A missing zero_flow is Null(). A zero_flow of 0 is a real coefficient.
 func evaluate(in Value, ctx Context) Value {
 	if ctx.TimeUnixMilli < ratingNotBefore {

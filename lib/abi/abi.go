@@ -9,23 +9,26 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+
+	metadatav3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/metadata/v3alpha1"
 )
 
 // Version is what dendra_abi must return.
 const Version = 1
 
-// FieldType uses the metadata FieldType names and numbers. 0 is Null() or a
-// special value.
-type FieldType int32
+// FieldType is the metadata FieldType. 0 is Null() or a special value.
+// Authors and contract.json use the short names (DOUBLE, INTEGER, ...);
+// those are String and ParseFieldType, not the proto enum's own names.
+type FieldType metadatav3.FieldType
 
 const (
-	FieldTypeBoolean  FieldType = 1
-	FieldTypeInteger  FieldType = 2
-	FieldTypeDouble   FieldType = 3
-	FieldTypeString   FieldType = 4
-	FieldTypeDate     FieldType = 5
-	FieldTypeTime     FieldType = 6
-	FieldTypeDatetime FieldType = 7
+	FieldTypeBoolean  FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_BOOLEAN)
+	FieldTypeInteger  FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_INTEGER)
+	FieldTypeDouble   FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_DOUBLE)
+	FieldTypeString   FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_STRING)
+	FieldTypeDate     FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_DATE)
+	FieldTypeTime     FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_TIME)
+	FieldTypeDatetime FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_DATETIME)
 )
 
 var fieldTypeNames = map[FieldType]string{

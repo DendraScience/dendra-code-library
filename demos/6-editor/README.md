@@ -93,9 +93,7 @@ You need Go 1.27, TinyGo 0.43.0 on `PATH`, and Node 24 or later.
 
 ```sh
 # from the repo root
-GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" \
-  -o demos/6-editor/web/public/check.wasm ./demos/6-editor/typecheck/wasm
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" demos/6-editor/web/public/
+./wasm/build.sh demos/6-editor/web/public/check.wasm
 
 cd demos/6-editor/web && npm install && npm run build && cd -
 CGO_ENABLED=0 go run ./demos/6-editor/server     # http://localhost:8086
@@ -108,19 +106,18 @@ For editing the page with hot reload, run the server as above and `npm run dev` 
 Tests:
 
 ```sh
-CGO_ENABLED=0 go test ./demos/6-editor/...       # checker; /api/generate with demo 4's scripted model, offline
+CGO_ENABLED=0 go test ./lib/check/... ./demos/6-editor/...   # checker, and /api/generate with demo 4's scripted model
 cd demos/6-editor/web && npm test                # friendly messages
 ```
 
-The `math` stub the browser checker uses is generated from your Go installation: `go run ./demos/6-editor/typecheck/gen`.
+The `math` stub the browser checker uses is generated from your Go installation: `go run ./lib/check/gen`.
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
-| `typecheck/` | The checker: renders the prelude for a contract, type-checks the author file, and answers completion and hover questions. Runs natively in tests and as WebAssembly in the browser. |
-| `typecheck/wasm/` | The browser build: exposes `check`, `members`, and `hover` to JavaScript. |
-| `typecheck/gen/`, `mathstub.go.txt` | A bodiless copy of Go's `math` package, so the browser checker needs no Go installation. |
+| `lib/check` | The checker: renders the prelude for a contract, type-checks the author file, and answers completion and hover questions. Runs natively in tests and as WebAssembly from `wasm/build.sh`. |
+| `lib/check/gen`, `mathstub.go.txt` | A bodiless copy of Go's `math` package, so the browser checker needs no Go installation. |
 | `server/` | `GET /api/library` (the gallery), `POST /api/build` (TinyGo compile, then the examples), `GET /api/config` and `POST /api/generate` (the generator, streamed one JSON object per line). Serves the built page. |
 | `web/src/main.ts` | The page: wires the editor, checker, build, curve, Try it, and proposed examples together. |
 | `web/src/start.ts` | The Start from dialog. |

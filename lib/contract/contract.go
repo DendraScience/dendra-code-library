@@ -77,7 +77,10 @@ func Parse(b []byte) (Contract, error) {
 func (c Contract) Check() error {
 	p, ok := abi.ParseProfile(c.Type)
 	if !ok {
-		return fmt.Errorf("contract: type %q is not record_evaluate, payload_transform, or test_harness", c.Type)
+		return fmt.Errorf("contract: type %q is not record_evaluate, datapoint_evaluate, payload_transform, or test_harness", c.Type)
+	}
+	if p == abi.ProfileDatapointEvaluate {
+		return fmt.Errorf("contract: datapoint_evaluate is reserved; this library does not compile it yet")
 	}
 	switch p {
 	case abi.ProfileRecordEvaluate:

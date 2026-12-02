@@ -1,5 +1,5 @@
 // The checker runs here, off the main thread: Go's go/types, compiled to
-// WebAssembly (typecheck/wasm), with the contract's prelude and author guide.
+// WebAssembly (wasm/build.sh), with the contract's prelude and author guide.
 
 declare const self: DedicatedWorkerGlobalScope & {
   Go: new () => { importObject: WebAssembly.Imports; run(i: WebAssembly.Instance): Promise<void> }

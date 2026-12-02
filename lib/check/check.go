@@ -1,11 +1,12 @@
-// Package typecheck checks an author file in the browser, without TinyGo.
-// The author file and the generated prelude are one package whose only
-// import is math, so go/types can check them with a stub math package and no
-// file system. The same checker answers completion and hover questions.
+// Package check checks an author file without TinyGo. The author file and
+// the generated prelude are one package whose only import is math, so
+// go/types can check them with a stub math package and no file system. The
+// same checker answers completion and hover questions, and it applies the
+// source rules the code server applies before it compiles.
 //
 // It is built for js/wasm and runs in a web worker; it also runs natively,
 // which is how it is tested.
-package typecheck
+package check
 
 import (
 	_ "embed"
@@ -19,7 +20,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dendrascience/dendra-code-library/lib/compile"
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 	"github.com/dendrascience/dendra-code-library/lib/prelude"
 )
@@ -31,7 +31,7 @@ var mathStub string
 
 // Diag is one problem on a line of the author file. Line 0 means the problem
 // is not on a particular line.
-type Diag = compile.Diagnostic
+type Diag = Diagnostic
 
 // Member is one name that can follow "x." at the cursor.
 type Member struct {
@@ -100,7 +100,7 @@ func (k *Checker) run(src []byte) checked {
 	}
 	c.prelude, _ = parser.ParseFile(c.fset, "prelude.go", k.prelude, parser.ParseComments)
 	if perr == nil {
-		c.diags = append(c.diags, compile.CheckSource(k.AuthorName, src)...)
+		c.diags = append(c.diags, CheckSource(k.AuthorName, src)...)
 	}
 	seen := map[string]bool{}
 	conf := types.Config{
@@ -122,7 +122,7 @@ func (k *Checker) run(src []byte) checked {
 				}
 				d = Diag{Line: pos.Line, Column: pos.Column, Message: te.Msg}
 			case "prelude.go":
-				d = compile.PreludeProblem(te.Msg, k.AuthorName, src)
+				d = PreludeProblem(te.Msg, k.AuthorName, src)
 			default:
 				return
 			}

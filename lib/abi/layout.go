@@ -1,22 +1,29 @@
 package abi
 
+import (
+	codev3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/codelibrary/v3alpha1"
+)
+
 // Profile says what kind of module a guest is. The guest returns it from
 // dendra_profile and the host refuses a module loaded under the wrong one.
-// record_evaluate and payload_transform are FunctionType numbers. test_harness
-// is not a catalog function type; it is the module a test script compiles to,
-// so it takes a number outside the FunctionType range.
+// The three catalog profiles are FunctionType numbers. test_harness is not a
+// catalog function type; it is the module a test script compiles to, so it
+// takes a number outside the FunctionType range. datapoint_evaluate is
+// reserved: the number is assigned, and nothing here compiles or runs it.
 type Profile int32
 
 const (
-	ProfileRecordEvaluate   Profile = 1
-	ProfilePayloadTransform Profile = 3
-	ProfileTestHarness      Profile = 100
+	ProfileRecordEvaluate    Profile = Profile(codev3.FunctionType_FUNCTION_TYPE_RECORD_EVALUATE)
+	ProfileDatapointEvaluate Profile = Profile(codev3.FunctionType_FUNCTION_TYPE_DATAPOINT_EVALUATE)
+	ProfilePayloadTransform  Profile = Profile(codev3.FunctionType_FUNCTION_TYPE_PAYLOAD_TRANSFORM)
+	ProfileTestHarness       Profile = 100
 )
 
 var profileNames = map[Profile]string{
-	ProfileRecordEvaluate:   "record_evaluate",
-	ProfilePayloadTransform: "payload_transform",
-	ProfileTestHarness:      "test_harness",
+	ProfileRecordEvaluate:    "record_evaluate",
+	ProfileDatapointEvaluate: "datapoint_evaluate",
+	ProfilePayloadTransform:  "payload_transform",
+	ProfileTestHarness:       "test_harness",
 }
 
 func (p Profile) String() string {
@@ -36,16 +43,19 @@ func ParseProfile(s string) (Profile, bool) {
 	return 0, false
 }
 
-// AttrKind is the DatastreamAttribute oneof field number. 0 is a missing name.
+// AttrKind is the AttributeType number, which is also the DatastreamAttribute
+// oneof field number. 0 is a missing name. Delta and range are numbered so a
+// proto spec can name them; ParseAttrKind still rejects them, because a
+// function cannot read those arms yet.
 type AttrKind int32
 
 const (
-	AttrBoolean       AttrKind = 1
-	AttrDouble        AttrKind = 2
-	AttrString        AttrKind = 3
-	AttrDeltaWithUnit AttrKind = 4
-	AttrRangeWithUnit AttrKind = 5
-	AttrValueWithUnit AttrKind = 6
+	AttrBoolean       AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_BOOLEAN)
+	AttrDouble        AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_DOUBLE)
+	AttrString        AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_STRING)
+	AttrDeltaWithUnit AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_DELTA_WITH_UNIT)
+	AttrRangeWithUnit AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_RANGE_WITH_UNIT)
+	AttrValueWithUnit AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_VALUE_WITH_UNIT)
 )
 
 var attrKindNames = map[AttrKind]string{

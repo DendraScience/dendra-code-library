@@ -1,57 +1,49 @@
 # dendra-code-library
 
-Runnable demos that prove the Dendra code-library design before it is built for real in `dendra-api-services`.
+[dendra-code-library](https://github.com/dendrascience/dendra-code-library) is the Go library [Dendra](https://dendra.science) uses to compile and run a small function written in TinyGo. A host passes in a contract and an author file. The library renders the prelude that file is compiled with, checks the source, and, when TinyGo is available, compiles it to WASM (WebAssembly). The same host then loads those bytes with [wazero](https://wazero.io) and calls the function once per value.
 
-In that design, a user writes a small function in TinyGo (a Go compiler for small targets). A server compiles it to WASM (WebAssembly, a portable bytecode), and the API runs it with [wazero](https://wazero.io) (a WASM runtime written in Go) while it turns table records into datapoints. A user can also start from a Python snippet or a one-line prompt, and a language model drafts the function for them to edit.
+The library returns values, diagnostics, and a report of saved cases. It does not store functions, decide who may publish one, or serve traffic. Those belong to the API. The design is in [dendra-api-services/docs/code-library](https://github.com/dendrascience/dendra-api-services/tree/main/docs/code-library).
 
-- [docs/pocs.md](docs/pocs.md) explains the six demos: the question each answers, what was built, and what we found.
-- The [code library design](../dendra-api-services/docs/code-library/README.md) is what the demos serve. When a demo settles something, the design doc is updated by hand.
+## Install
 
-## What is here
+```bash
+go get github.com/dendrascience/dendra-code-library
+```
 
-| Folder | What |
+The module needs Go 1.27.4 or newer. Product packages depend on wazero and the published API protos (`buf.build/gen/go/dendrascience/api/protocolbuffers/go`). Build and test with `CGO_ENABLED=0`. `go test ./lib/...` does not need TinyGo: the host tests load checked-in modules.
+
+## Packages
+
+These are the packages another service imports.
+
+| Package | What a host uses it for |
 | --- | --- |
-| `lib/` | The building blocks, written as the API would import them. See the table below. |
-| `demos/` | Six demos, one folder each. Each has a `README.md` (what it shows, how to run it) and a `RESULT.md` (what happened). |
-| `tinygo/` | Foundation checks, done before the demos. They settled how a value crosses into WASM and back. Own Go module. |
-| `specs/` | Real expressions from the old system, used as test material. |
-| `assemblyscript/` | An earlier experiment with a different ABI. Frozen. |
+| `lib/abi` | Field types, profiles, and the `Value` a function reads and returns. The numbers are the API's `FieldType` and `FunctionType`. |
+| `lib/contract` | Reads and checks a contract, and converts those fields to and from a `FunctionDefinition`. |
+| `lib/prelude` | Renders the Go compiled in front of the author's file, and the author guide. |
+| `lib/check` | Checks one author file with `go/types`, and applies the source rules (imports, directives, `go`, channels, `select`, `init`). No TinyGo. |
+| `lib/compile` | Runs TinyGo with the pinned flags and maps errors onto the author's lines. |
+| `lib/host` | Loads a module, checks its imports and profile, and calls it. |
+| `lib/cases` | Runs a saved case list, from `tests.json` or from a `record_evaluate` `FunctionTestCase`. |
 
-| Package | What it does |
-| --- | --- |
-| `lib/abi` | Shared numbers: ABI version, profiles, field types. |
-| `lib/contract` | A function's contract (`contract.json`): profile, output type, units, attributes. |
-| `lib/prelude` | Generates the Go code compiled in front of the author's file, and the author guide. |
-| `lib/compile` | Runs TinyGo offline with pinned flags; maps errors to the author's lines; caches by content. |
-| `lib/host` | The wazero host: loads a module, checks it, binds attributes, calls it. |
-| `lib/units` | pint-go unit conversion for the host. |
-| `lib/pipeline` | Records to datapoints: coalesce, convert units, call the function, convert again. |
-| `lib/cases` | Runs `tests.json` case lists. |
-| `lib/harness` | Runs `tests.go` test scripts beside the function's WASM. |
-| `lib/library` | A code library in a folder: drafts, revisions, publish. |
-| `lib/generate` | Turns a snippet or prompt into a proposal using a language model. |
-| `lib/kit` | Test helper that wires the compiler and host together. |
+`datapoint_evaluate` has a profile number and nothing else yet. A contract of that type is refused, and there is no host for it. `payload_transform` loads and runs; its row layout is still the one the ingest demo settled on.
 
-## Set up
+`wasm/build.sh` builds `lib/check` for the browser (`GOOS=js GOARCH=wasm`) and writes `check.wasm` plus `wasm_exec.js`. The page calls `dendra.setContract`, `dendra.check`, `dendra.members`, and `dendra.hover`.
 
-Install Go 1.27.4 or newer and TinyGo 0.43.0, so `go` and `tinygo` are on `PATH`. On macOS:
+## Demos
+
+`demos/` and `tinygo/` are the evidence the packages were built from. Each demo folder has a README and a RESULT. [docs/pocs.md](docs/pocs.md) says what each one answered. They are not imported by the product packages.
+
+`lib/generate`, `lib/harness`, `lib/kit`, `lib/library`, `lib/pipeline`, and `lib/units` are demo-only as well. `lib/units` uses pint-go, pinned to the version the API uses. The host does not convert units; the caller does.
+
+TinyGo 0.43.0 is required to compile a guest or to rerun a demo that builds one. On macOS:
 
 ```sh
 brew tap tinygo-org/tools
 brew install tinygo
 ```
 
-Check out [pint-go](../pint-go) next to this repo. The root `go.mod` uses it through a `replace`.
-
-`tinygo/poc01-reactor` compares `tinygo version` with the `version:` line in [`tinygo/compile/flags.txt`](tinygo/compile/flags.txt):
-
-```text
-tinygo version 0.43.0 darwin/arm64 (using go version go1.27.3 and LLVM version 22.1.4)
-```
-
-A different OS or CPU changes that suffix. Update the line to match, or that test fails.
-
-## Run the demos
+`tinygo/poc01-reactor` compares `tinygo version` with the `version:` line in [`tinygo/compile/flags.txt`](tinygo/compile/flags.txt). A different OS or CPU changes the suffix. Update the line to match, or that test fails.
 
 From the repo root:
 
@@ -59,35 +51,28 @@ From the repo root:
 CGO_ENABLED=0 go test ./lib/... ./demos/...
 ```
 
-That runs everything offline. Demos 4 and 5 use a scripted fake model, so they need no network. Demo 1's million-record timing runs as part of this; add `-run TestLargeFetch -v` to see its numbers.
+Demos 4 and 5 use a scripted fake model, so they need no network. Demo 1's million-record timing runs as part of this; add `-run TestLargeFetch -v` to see its numbers. Live model runs are skipped unless `LLM_LIVE=1`. They read `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` from the environment, or from a `.env` file named by `LLM_ENV_FILE`. The key is never printed. See [demo 4's README](demos/4-library/README.md#run-it).
 
-The live model runs are skipped unless `LLM_LIVE=1`. They read `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` from the environment, or from a `.env` file named by `LLM_ENV_FILE`. The key is never printed. See [demo 4's README](demos/4-library/README.md#run-it).
-
-The `codelib` command-line tool from demo 4 manages a library folder:
+The `codelib` tool from demo 4 manages a library folder:
 
 ```sh
 go run ./demos/4-library/codelib -lib /tmp/lib new my-function
 go run ./demos/4-library/codelib -lib /tmp/lib test my-function
 ```
 
-Demo 6 is a page in the browser: the function editor. Its build steps (a WebAssembly checker, then `npm`) are in [its README](demos/6-editor/README.md#run-it); then `go run ./demos/6-editor/server` and open <http://localhost:8086>.
+Demo 6 is the function editor in a browser. Build the checker, then the page, as [its README](demos/6-editor/README.md#run-it) describes, and open <http://localhost:8086>.
 
-## Run the foundation checks
-
-From `tinygo/`:
+The foundation checks live in `tinygo/`, which is its own module:
 
 ```sh
-CGO_ENABLED=0 go test ./...
+cd tinygo && CGO_ENABLED=0 go test ./...
 ```
 
-Each folder's `RESULT.md` says what that check proved. A summary is in [docs/pocs.md](docs/pocs.md#foundation-checks).
+## Development
 
-## Run the AssemblyScript experiment
-
-From `assemblyscript/`:
-
-```sh
-go run .
+```bash
+CGO_ENABLED=0 go test ./lib/...
+./wasm/build.sh
 ```
 
-That loads `build/release.wasm` and calls `add`. It prints `24.750000`, then `28.750000`.
+`go test ./lib/...` needs no network and no TinyGo. `./wasm/build.sh path/to/check.wasm` writes the module and `wasm_exec.js` next to it.

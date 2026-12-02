@@ -4,7 +4,7 @@ import { friendly } from './friendly.ts'
 
 const ctx = { attributes: ['Cr', 'ZeroFlow', 'Exponent'] }
 
-// Messages as the checker reports them for the rating curve (typecheck tests).
+// Messages as the checker reports them for the rating curve (lib/check tests).
 const cases: [string, string, string, RegExp][] = [
   ['python power', 'invalid operation: cannot indirect a.Exponent().Double() (value of type float64)', '\treturn Double(x ** a.Exponent().Double())', /no \*\* operator/],
   ['python colon', 'illegal label declaration', '\tif stage < 1:', /colon after if/],

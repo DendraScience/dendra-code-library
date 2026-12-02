@@ -4,7 +4,7 @@
 
 ## What was built
 
-- `typecheck`: renders the prelude for a contract and checks the author file with `go/types`, the type checker inside the Go toolchain. It uses the same author-file checks as `lib/compile` (`compile.CheckSource`), so the forbidden-import and `//export` messages match the server's. It also answers "what can follow this dot?" and "what is this name?".
+- `lib/check`: renders the prelude for a contract and checks the author file with `go/types`, the type checker inside the Go toolchain. It holds the source rules `lib/compile` calls (`check.CheckSource`), so the forbidden-import and `//export` messages match the server's. It also answers "what can follow this dot?" and "what is this name?".
 - The same package built with the standard Go compiler for `GOOS=js GOARCH=wasm` and run in a web worker.
 - A browser host for compiled functions (`web/src/runner.ts`), implementing the guest ABI on the page's WebAssembly. A trap restarts the instance, as `lib/host` does.
 - A local server for the gallery and for builds.

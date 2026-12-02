@@ -27,7 +27,7 @@ coverage.txt
 coverage.html
 vendor/
 
-# Node (AssemblyScript POC, demo 6 editor)
+# Node (demo 6 editor)
 node_modules/
 
 # Build / generated artifacts
@@ -35,6 +35,8 @@ dist/
 **/wasm_exec.js
 *.wasm
 *.wasm.map
+# Guest modules the host tests load. The browser checker (wasm/check.wasm) stays generated.
+!lib/host/testdata/*.wasm
 
 # TinyGo / local compile scratch (cache itself lives under $TMPDIR)
 *.wat
