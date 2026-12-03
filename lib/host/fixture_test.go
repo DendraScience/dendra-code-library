@@ -6,8 +6,6 @@ import (
 	"os"
 	"testing"
 
-	codev3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/codelibrary/v3alpha1"
-
 	"github.com/dendrascience/dendra-code-library/lib/cases"
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 	"github.com/dendrascience/dendra-code-library/lib/host"
@@ -24,21 +22,6 @@ func TestRecordEvaluateFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep, err := cases.Run(ctx, m, cs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !rep.Passed() {
-		t.Fatal(rep.Text())
-	}
-
-	tcs := make([]*codev3.FunctionTestCase, len(cs))
-	for i, c := range cs {
-		tcs[i], err = c.TestCase()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	rep, err = cases.RunTestCases(ctx, m, tcs, m.Contract.Output())
 	if err != nil {
 		t.Fatal(err)
 	}

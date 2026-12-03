@@ -13,7 +13,7 @@ import { friendly, type Friendly } from './friendly.ts'
 import { registerGo } from './go-language.ts'
 import { defaultAttributes, isInvalid, numberOf, Runner, valueText } from './runner.ts'
 import { setupStart } from './start.ts'
-import type { AttrKind, AttrValue, AttributeDecl, BuildResponse, Case, CaseResult, Contract, GuideSection, LibraryFunction, Origin, OutputType, Value } from './types.ts'
+import type { AttrKind, AttrValue, AttributeDecl, BuildResponse, Case, CaseResult, Contract, GuideSection, LibraryFunction, Origin, OutputType, PreludeResponse, Value } from './types.ts'
 
 // Same worker setup as Main App's monaco-env.ts, minus the languages this
 // page doesn't use.
@@ -546,13 +546,36 @@ $('add-attr').addEventListener('click', () => {
   void contractChanged({ ...contract, attributes: attrs }, true)
 })
 
+async function fetchPrelude(c: Contract): Promise<PreludeResponse> {
+  try {
+    const http = await fetch('/api/prelude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(c)
+    })
+    if (!http.ok) return { error: (await http.text()).trim() || `the server returned ${http.status}` }
+    return await http.json()
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 async function contractChanged(next: Contract, redrawForm: boolean) {
   contract = next
   if (redrawForm) showContract()
-  const res = await checker.setContract(contract)
-  contractOK = !res.error
-  $('contract-error').textContent = res.error ? `The contract can't be used yet: ${res.error}` : ''
-  if (res.error) {
+  const res = await fetchPrelude(contract)
+  if (res.error || !res.author_file || !res.prelude) {
+    contractOK = false
+    $('contract-error').textContent = `The contract can't be used yet: ${res.error || 'the server did not return a prelude'}`
+    lamp('check', 'fail', 'fix the contract first')
+    return
+  }
+  contractOK = true
+  $('contract-error').textContent = ''
+  const set = await checker.setPrelude(res.author_file, res.prelude)
+  if (set.error) {
+    contractOK = false
+    $('contract-error').textContent = `The contract can't be used yet: ${set.error}`
     lamp('check', 'fail', 'fix the contract first')
     return
   }

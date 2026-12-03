@@ -1,4 +1,4 @@
-package cases
+package protoconv
 
 import (
 	"strings"
@@ -11,21 +11,22 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
+	"github.com/dendrascience/dendra-code-library/lib/cases"
 )
 
 func TestCaseRoundTrip(t *testing.T) {
 	cr := 2.5
-	in := Case{
+	in := cases.Case{
 		Name:  "rating at 3 m",
 		Input: abi.Double(3),
-		Attributes: map[string]AttrValue{
+		Attributes: map[string]cases.AttrValue{
 			"Cr": {Value: &cr, Unit: "meter"},
 		},
 		Time:      time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC).UnixMilli(),
 		Want:      abi.Double(4),
 		Tolerance: 1e-9,
 	}
-	tc, err := in.TestCase()
+	tc, err := TestCase(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestUnsetWantIsNull(t *testing.T) {
 }
 
 func TestInvalidRoundTrip(t *testing.T) {
-	tc, err := (Case{Name: "bad", Input: abi.Double(1), Want: abi.Invalid()}).TestCase()
+	tc, err := TestCase(cases.Case{Name: "bad", Input: abi.Double(1), Want: abi.Invalid()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestDeltaAttributeRefused(t *testing.T) {
 }
 
 func TestWantErrorHasNoProto(t *testing.T) {
-	_, err := (Case{Name: "trap", WantError: "missing"}).TestCase()
+	_, err := TestCase(cases.Case{Name: "trap", WantError: "missing"})
 	if err == nil || !strings.Contains(err.Error(), "expected error") {
 		t.Fatalf("got %v", err)
 	}

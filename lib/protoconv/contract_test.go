@@ -1,4 +1,4 @@
-package contract
+package protoconv
 
 import (
 	"strings"
@@ -6,15 +6,17 @@ import (
 
 	codev3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/codelibrary/v3alpha1"
 	metadatav3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/metadata/v3alpha1"
+
+	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
 func TestContractRoundTrip(t *testing.T) {
-	in := Contract{
+	in := contract.Contract{
 		Type:           "record_evaluate",
 		OutputType:     "DOUBLE",
 		InputUnitName:  "degree_Celsius",
 		OutputUnitName: "kelvin",
-		Attributes: []Attribute{
+		Attributes: []contract.Attribute{
 			{Name: "Cr", Kind: "double_value", Required: true},
 			{Name: "note", Kind: "string_value"},
 		},
@@ -25,7 +27,7 @@ func TestContractRoundTrip(t *testing.T) {
 		WasmHash:     "abc",
 		Tests:        []*codev3.FunctionTestCase{{Name: "keep me"}},
 	}
-	ft, err := in.WriteContract(def)
+	ft, err := WriteContract(in, def)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +73,7 @@ func TestContractOfRefusesDatapointEvaluate(t *testing.T) {
 }
 
 func TestWriteContractRefusesTestHarness(t *testing.T) {
-	_, err := Contract{Type: "test_harness"}.WriteContract(&codev3.FunctionDefinition{})
+	_, err := WriteContract(contract.Contract{Type: "test_harness"}, &codev3.FunctionDefinition{})
 	if err == nil || !strings.Contains(err.Error(), "not a catalog function type") {
 		t.Fatalf("got %v", err)
 	}

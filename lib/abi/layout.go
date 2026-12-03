@@ -1,22 +1,20 @@
 package abi
 
-import (
-	codev3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/codelibrary/v3alpha1"
-)
-
 // Profile says what kind of module a guest is. The guest returns it from
 // dendra_profile and the host refuses a module loaded under the wrong one.
-// The three catalog profiles are FunctionType numbers. test_harness is not a
-// catalog function type; it is the module a test script compiles to, so it
-// takes a number outside the FunctionType range. datapoint_evaluate is
-// reserved: the number is assigned, and nothing here compiles or runs it.
+// The three catalog profiles are the API's FunctionType numbers.
+// test_harness is not a catalog function type; it is the module a test
+// script compiles to, so it takes a number outside that range.
+// datapoint_evaluate is reserved: the number is assigned, and nothing here
+// compiles or runs it. lib/protoconv checks the catalog numbers against
+// the API enum.
 type Profile int32
 
 const (
-	ProfileRecordEvaluate    Profile = Profile(codev3.FunctionType_FUNCTION_TYPE_RECORD_EVALUATE)
-	ProfileDatapointEvaluate Profile = Profile(codev3.FunctionType_FUNCTION_TYPE_DATAPOINT_EVALUATE)
-	ProfilePayloadTransform  Profile = Profile(codev3.FunctionType_FUNCTION_TYPE_PAYLOAD_TRANSFORM)
-	ProfileTestHarness       Profile = 100
+	ProfileRecordEvaluate    Profile = 1   // FUNCTION_TYPE_RECORD_EVALUATE
+	ProfileDatapointEvaluate Profile = 2   // FUNCTION_TYPE_DATAPOINT_EVALUATE
+	ProfilePayloadTransform  Profile = 3   // FUNCTION_TYPE_PAYLOAD_TRANSFORM
+	ProfileTestHarness       Profile = 100 // not a FunctionType
 )
 
 var profileNames = map[Profile]string{
@@ -43,19 +41,20 @@ func ParseProfile(s string) (Profile, bool) {
 	return 0, false
 }
 
-// AttrKind is the AttributeType number, which is also the DatastreamAttribute
-// oneof field number. 0 is a missing name. Delta and range are numbered so a
-// proto spec can name them; ParseAttrKind still rejects them, because a
-// function cannot read those arms yet.
+// AttrKind is the API's AttributeType number, which is also the
+// DatastreamAttribute oneof field number. 0 is a missing name. Delta and
+// range are numbered so a spec can name them; ParseAttrKind still rejects
+// them, because a function cannot read those arms yet. lib/protoconv checks
+// these numbers against the API enum.
 type AttrKind int32
 
 const (
-	AttrBoolean       AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_BOOLEAN)
-	AttrDouble        AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_DOUBLE)
-	AttrString        AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_STRING)
-	AttrDeltaWithUnit AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_DELTA_WITH_UNIT)
-	AttrRangeWithUnit AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_RANGE_WITH_UNIT)
-	AttrValueWithUnit AttrKind = AttrKind(codev3.AttributeType_ATTRIBUTE_TYPE_VALUE_WITH_UNIT)
+	AttrBoolean       AttrKind = 1 // ATTRIBUTE_TYPE_BOOLEAN
+	AttrDouble        AttrKind = 2 // ATTRIBUTE_TYPE_DOUBLE
+	AttrString        AttrKind = 3 // ATTRIBUTE_TYPE_STRING
+	AttrDeltaWithUnit AttrKind = 4 // ATTRIBUTE_TYPE_DELTA_WITH_UNIT
+	AttrRangeWithUnit AttrKind = 5 // ATTRIBUTE_TYPE_RANGE_WITH_UNIT
+	AttrValueWithUnit AttrKind = 6 // ATTRIBUTE_TYPE_VALUE_WITH_UNIT
 )
 
 var attrKindNames = map[AttrKind]string{

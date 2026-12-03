@@ -2,7 +2,7 @@
 // units; Go counts bytes, so offsets are converted here.
 
 import type { Request, Response } from './checker.worker.ts'
-import type { Contract, Diagnostic, GuideSection, Member } from './types.ts'
+import type { Diagnostic, Member } from './types.ts'
 
 type Op = Request['op']
 
@@ -26,9 +26,10 @@ export class Checker {
     })
   }
 
-  // setContract returns the author guide, or the reason the contract is not usable.
-  async setContract(c: Contract): Promise<{ guide?: GuideSection[]; error?: string }> {
-    return (await this.send<{ guide?: GuideSection[]; error?: string }>('contract', { contract: JSON.stringify(c) })).result
+  // setPrelude installs the prelude the server rendered. The checker does
+  // not render one, and it does not return the author guide.
+  async setPrelude(authorFile: string, prelude: string): Promise<{ error?: string }> {
+    return (await this.send<{ error?: string }>('prelude', { authorFile, prelude })).result
   }
 
   check(source: string): Promise<{ result: Diagnostic[]; ms: number }> {

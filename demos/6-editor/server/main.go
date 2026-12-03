@@ -2,6 +2,7 @@
 // the editor and these endpoints:
 //
 //	GET  /api/library   the gallery functions: name, contract, source, tests
+//	POST /api/prelude   render the prelude and the author guide for a contract
 //	POST /api/build     compile with TinyGo, then run the examples
 //	GET  /api/config    whether generation is available, and the model
 //	POST /api/generate  a description or pasted code to a proposal (demo 4's
@@ -37,6 +38,7 @@ import (
 	"github.com/dendrascience/dendra-code-library/lib/compile"
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 	"github.com/dendrascience/dendra-code-library/lib/kit"
+	"github.com/dendrascience/dendra-code-library/lib/prelude"
 )
 
 func main() {
@@ -63,6 +65,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/library", s.library)
+	mux.HandleFunc("POST /api/prelude", s.prelude)
 	mux.HandleFunc("POST /api/build", s.build)
 	mux.HandleFunc("GET /api/config", s.config)
 	mux.HandleFunc("POST /api/generate", s.generate)
@@ -116,6 +119,34 @@ func (s *server) library(w http.ResponseWriter, _ *http.Request) {
 		out = append(out, f)
 	}
 	writeJSON(w, out)
+}
+
+// preludeResponse is what the browser checker needs for one contract.
+// The checker never renders a prelude, so the guide and the source here
+// are the same ones a compile would use.
+type preludeResponse struct {
+	AuthorFile string            `json:"author_file,omitempty"`
+	Prelude    string            `json:"prelude,omitempty"`
+	Guide      []prelude.Section `json:"guide,omitempty"`
+	Error      string            `json:"error,omitempty"`
+}
+
+func (s *server) prelude(w http.ResponseWriter, r *http.Request) {
+	var c contract.Contract
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&c); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	pre, err := prelude.Render(c)
+	if err != nil {
+		writeJSON(w, preludeResponse{Error: err.Error()})
+		return
+	}
+	writeJSON(w, preludeResponse{
+		AuthorFile: prelude.AuthorFile(c.Profile()),
+		Prelude:    string(pre),
+		Guide:      prelude.Guide(c),
+	})
 }
 
 // summary is the first sentence of the comment above evaluate.

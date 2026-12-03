@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dendrascience/dendra-code-library/lib/contract"
+	"github.com/dendrascience/dendra-code-library/lib/prelude"
 )
 
 const gallery = "../../demos/2-authoring/gallery"
@@ -24,10 +25,11 @@ func load(t testing.TB, name string) (*Checker, []byte) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		t.Fatal(err)
 	}
-	k, err := New(c)
+	pre, err := prelude.Render(c)
 	if err != nil {
 		t.Fatal(err)
 	}
+	k := New(prelude.AuthorFile(c.Profile()), pre)
 	src, err := os.ReadFile(filepath.Join(gallery, name, "evaluate.go"))
 	if err != nil {
 		t.Fatal(err)

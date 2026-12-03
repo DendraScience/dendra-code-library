@@ -6,7 +6,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 OUT="${1:-wasm/check.wasm}"
-GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o "$OUT" ./wasm
+# -trimpath drops the build machine's paths. The demo 6 build used it.
+GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o "$OUT" ./wasm
 
 GOROOT="$(go env GOROOT)"
 EXEC_DST="$(dirname "$OUT")/wasm_exec.js"

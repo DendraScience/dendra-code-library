@@ -1,4 +1,4 @@
-package cases
+package protoconv
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
+	"github.com/dendrascience/dendra-code-library/lib/cases"
 	"github.com/dendrascience/dendra-code-library/lib/host"
 )
 
@@ -19,31 +20,31 @@ import (
 // datetime of its own, so a time-typed output uses that type and anything
 // else is read as datetime. A datapoint_evaluate example is refused. An
 // unset want is Null(); spv is Invalid().
-func CaseFromTest(tc *codev3.FunctionTestCase, timeType abi.FieldType) (Case, error) {
+func CaseFromTest(tc *codev3.FunctionTestCase, timeType abi.FieldType) (cases.Case, error) {
 	if tc == nil {
-		return Case{}, fmt.Errorf("cases: test case is missing")
+		return cases.Case{}, fmt.Errorf("cases: test case is missing")
 	}
 	switch ex := tc.Example.(type) {
 	case *codev3.FunctionTestCase_DatapointEvaluate_:
-		return Case{}, fmt.Errorf("cases: datapoint_evaluate has no host yet")
+		return cases.Case{}, fmt.Errorf("cases: datapoint_evaluate has no host yet")
 	case *codev3.FunctionTestCase_RecordEvaluate_:
 		re := ex.RecordEvaluate
 		if re == nil || re.Input == nil {
-			return Case{}, fmt.Errorf("cases: %s: record_evaluate input is missing", tc.Name)
+			return cases.Case{}, fmt.Errorf("cases: %s: record_evaluate input is missing", tc.Name)
 		}
 		in, err := valueFromField(re.Input.Value, timeType)
 		if err != nil {
-			return Case{}, fmt.Errorf("cases: %s: input: %w", tc.Name, err)
+			return cases.Case{}, fmt.Errorf("cases: %s: input: %w", tc.Name, err)
 		}
 		attrs, err := attrsFromProto(re.Input.Attributes)
 		if err != nil {
-			return Case{}, fmt.Errorf("cases: %s: %w", tc.Name, err)
+			return cases.Case{}, fmt.Errorf("cases: %s: %w", tc.Name, err)
 		}
 		want, err := valueFromField(re.Want, timeType)
 		if err != nil {
-			return Case{}, fmt.Errorf("cases: %s: want: %w", tc.Name, err)
+			return cases.Case{}, fmt.Errorf("cases: %s: want: %w", tc.Name, err)
 		}
-		c := Case{Name: tc.Name, Input: in, Attributes: attrs, Want: want}
+		c := cases.Case{Name: tc.Name, Input: in, Attributes: attrs, Want: want}
 		if re.Input.Time != nil {
 			c.Time = re.Input.Time.AsTime().UnixMilli()
 		}
@@ -52,7 +53,7 @@ func CaseFromTest(tc *codev3.FunctionTestCase, timeType abi.FieldType) (Case, er
 		}
 		return c, nil
 	default:
-		return Case{}, fmt.Errorf("cases: %s: example is not set", tc.Name)
+		return cases.Case{}, fmt.Errorf("cases: %s: example is not set", tc.Name)
 	}
 }
 
@@ -60,7 +61,7 @@ func CaseFromTest(tc *codev3.FunctionTestCase, timeType abi.FieldType) (Case, er
 // already has (date, time, or datetime); the wire carries one timestamp.
 // WantError has no proto field, so a case that expects an error is refused
 // rather than dropped.
-func (c Case) TestCase() (*codev3.FunctionTestCase, error) {
+func TestCase(c cases.Case) (*codev3.FunctionTestCase, error) {
 	if c.WantError != "" {
 		return nil, fmt.Errorf("cases: %s: an expected error is not a field on FunctionTestCase", c.Name)
 	}
@@ -87,16 +88,16 @@ func (c Case) TestCase() (*codev3.FunctionTestCase, error) {
 }
 
 // RunTestCases converts record_evaluate examples and runs them on m.
-func RunTestCases(ctx context.Context, m *host.Module, tcs []*codev3.FunctionTestCase, timeType abi.FieldType) (Report, error) {
-	cs := make([]Case, len(tcs))
+func RunTestCases(ctx context.Context, m *host.Module, tcs []*codev3.FunctionTestCase, timeType abi.FieldType) (cases.Report, error) {
+	cs := make([]cases.Case, len(tcs))
 	for i, tc := range tcs {
 		c, err := CaseFromTest(tc, timeType)
 		if err != nil {
-			return Report{}, err
+			return cases.Report{}, err
 		}
 		cs[i] = c
 	}
-	return Run(ctx, m, cs)
+	return cases.Run(ctx, m, cs)
 }
 
 func valueFromField(fv *timev3.FieldValue, timeType abi.FieldType) (abi.Value, error) {
@@ -156,11 +157,11 @@ func fieldFromValue(v abi.Value) (*timev3.FieldValue, error) {
 	}
 }
 
-func attrsFromProto(in map[string]*metadatav3.DatastreamAttribute) (map[string]AttrValue, error) {
+func attrsFromProto(in map[string]*metadatav3.DatastreamAttribute) (map[string]cases.AttrValue, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
-	out := make(map[string]AttrValue, len(in))
+	out := make(map[string]cases.AttrValue, len(in))
 	for name, a := range in {
 		v, err := attrFromProto(a)
 		if err != nil {
@@ -171,40 +172,40 @@ func attrsFromProto(in map[string]*metadatav3.DatastreamAttribute) (map[string]A
 	return out, nil
 }
 
-func attrFromProto(a *metadatav3.DatastreamAttribute) (AttrValue, error) {
+func attrFromProto(a *metadatav3.DatastreamAttribute) (cases.AttrValue, error) {
 	if a == nil || a.Value == nil {
-		return AttrValue{}, fmt.Errorf("value is missing")
+		return cases.AttrValue{}, fmt.Errorf("value is missing")
 	}
 	switch v := a.Value.(type) {
 	case *metadatav3.DatastreamAttribute_BooleanValue:
 		b := v.BooleanValue
-		return AttrValue{Boolean: &b}, nil
+		return cases.AttrValue{Boolean: &b}, nil
 	case *metadatav3.DatastreamAttribute_DoubleValue:
 		n := v.DoubleValue
-		return AttrValue{Double: &n}, nil
+		return cases.AttrValue{Double: &n}, nil
 	case *metadatav3.DatastreamAttribute_StringValue:
 		s := v.StringValue
-		return AttrValue{String: &s}, nil
+		return cases.AttrValue{String: &s}, nil
 	case *metadatav3.DatastreamAttribute_ValueWithUnit_:
 		if v.ValueWithUnit == nil {
-			return AttrValue{}, fmt.Errorf("value_with_unit is missing")
+			return cases.AttrValue{}, fmt.Errorf("value_with_unit is missing")
 		}
 		n := v.ValueWithUnit.DoubleValue
-		return AttrValue{Value: &n, Unit: v.ValueWithUnit.UnitName}, nil
+		return cases.AttrValue{Value: &n, Unit: v.ValueWithUnit.UnitName}, nil
 	case *metadatav3.DatastreamAttribute_DeltaWithUnit_, *metadatav3.DatastreamAttribute_RangeWithUnit_:
-		return AttrValue{}, fmt.Errorf("delta_with_unit and range_with_unit are not readable by a function yet")
+		return cases.AttrValue{}, fmt.Errorf("delta_with_unit and range_with_unit are not readable by a function yet")
 	default:
-		return AttrValue{}, fmt.Errorf("unknown attribute")
+		return cases.AttrValue{}, fmt.Errorf("unknown attribute")
 	}
 }
 
-func attrsToProto(in map[string]AttrValue) (map[string]*metadatav3.DatastreamAttribute, error) {
+func attrsToProto(in map[string]cases.AttrValue) (map[string]*metadatav3.DatastreamAttribute, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
 	out := make(map[string]*metadatav3.DatastreamAttribute, len(in))
 	for name, a := range in {
-		p, err := a.proto()
+		p, err := attrToProto(a)
 		if err != nil {
 			return nil, fmt.Errorf("attribute %s: %w", name, err)
 		}
@@ -213,7 +214,7 @@ func attrsToProto(in map[string]AttrValue) (map[string]*metadatav3.DatastreamAtt
 	return out, nil
 }
 
-func (a AttrValue) proto() (*metadatav3.DatastreamAttribute, error) {
+func attrToProto(a cases.AttrValue) (*metadatav3.DatastreamAttribute, error) {
 	switch {
 	case a.Boolean != nil:
 		return &metadatav3.DatastreamAttribute{Value: &metadatav3.DatastreamAttribute_BooleanValue{BooleanValue: *a.Boolean}}, nil

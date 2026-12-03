@@ -1,7 +1,8 @@
 // Package cases runs saved tests written as a list of cases (tests.json):
 // an input, the attributes and time to use, and the output expected. It runs
 // them against compiled WASM through the shared host, the same bytes the
-// pipeline would run.
+// pipeline would run. Turning a FunctionTestCase into one of these cases,
+// and back, is lib/protoconv.
 package cases
 
 import (

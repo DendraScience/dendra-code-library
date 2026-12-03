@@ -67,6 +67,15 @@ export interface GuideSection {
   Entries: { Name: string; Help: string }[]
 }
 
+// What POST /api/prelude returns. The checker is given author_file and
+// prelude; the page shows guide itself.
+export interface PreludeResponse {
+  author_file?: string
+  prelude?: string
+  guide?: GuideSection[]
+  error?: string
+}
+
 export interface CaseResult {
   name: string
   pass: boolean

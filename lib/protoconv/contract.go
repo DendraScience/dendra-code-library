@@ -1,4 +1,4 @@
-package contract
+package protoconv
 
 import (
 	"fmt"
@@ -7,21 +7,22 @@ import (
 	metadatav3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/metadata/v3alpha1"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
+	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
 // ContractOf reads the contract fields off a function type and a definition.
 // Source, tests, wasm, origin, and provenance are left unread. The result
 // has already passed Check.
-func ContractOf(functionType codev3.FunctionType, def *codev3.FunctionDefinition) (Contract, error) {
+func ContractOf(functionType codev3.FunctionType, def *codev3.FunctionDefinition) (contract.Contract, error) {
 	if def == nil {
-		return Contract{}, fmt.Errorf("contract: definition is missing")
+		return contract.Contract{}, fmt.Errorf("contract: definition is missing")
 	}
 	p := abi.Profile(functionType)
 	name, ok := profileName(p)
 	if !ok {
-		return Contract{}, fmt.Errorf("contract: function type %s is not a catalog type", functionType)
+		return contract.Contract{}, fmt.Errorf("contract: function type %s is not a catalog type", functionType)
 	}
-	c := Contract{
+	c := contract.Contract{
 		Type:           name,
 		InputUnitName:  def.InputUnitName,
 		OutputUnitName: def.OutputUnitName,
@@ -31,9 +32,9 @@ func ContractOf(functionType codev3.FunctionType, def *codev3.FunctionDefinition
 	}
 	for _, spec := range def.AttributeSpecs {
 		if spec == nil {
-			return Contract{}, fmt.Errorf("contract: an attribute spec is missing")
+			return contract.Contract{}, fmt.Errorf("contract: an attribute spec is missing")
 		}
-		c.Attributes = append(c.Attributes, Attribute{
+		c.Attributes = append(c.Attributes, contract.Attribute{
 			Name:     spec.Name,
 			Kind:     abi.AttrKind(spec.Type).String(),
 			Required: spec.Required,
@@ -45,7 +46,7 @@ func ContractOf(functionType codev3.FunctionType, def *codev3.FunctionDefinition
 
 // WriteContract sets the contract fields on def and returns the catalog
 // function type. Source, tests, wasm, origin, and provenance are not touched.
-func (c Contract) WriteContract(def *codev3.FunctionDefinition) (codev3.FunctionType, error) {
+func WriteContract(c contract.Contract, def *codev3.FunctionDefinition) (codev3.FunctionType, error) {
 	if def == nil {
 		return 0, fmt.Errorf("contract: definition is missing")
 	}

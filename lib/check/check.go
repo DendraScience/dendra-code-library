@@ -1,14 +1,17 @@
-// Package check checks an author file without TinyGo. The author file and
-// the generated prelude are one package whose only import is math, so
-// go/types can check them with a stub math package and no file system. The
-// same checker answers completion and hover questions, and it applies the
-// source rules the code server applies before it compiles.
+// Package check checks an author file without TinyGo. The caller passes the
+// author file's name and the prelude the compiler will compile with it;
+// this package does not render a prelude, so it cannot disagree with the
+// server. The author file and that prelude are one package whose only
+// import is math, so go/types can check them with a stub math package and
+// no file system. The same checker answers completion and hover questions,
+// and it applies the source rules the code server applies before it compiles.
 //
 // It is built for js/wasm and runs in a web worker; it also runs natively,
 // which is how it is tested.
 package check
 
 import (
+	"bytes"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -19,9 +22,6 @@ import (
 	"go/types"
 	"sort"
 	"strings"
-
-	"github.com/dendrascience/dendra-code-library/lib/contract"
-	"github.com/dendrascience/dendra-code-library/lib/prelude"
 )
 
 //go:generate go run ./gen
@@ -41,30 +41,25 @@ type Member struct {
 	Doc    string `json:"doc,omitempty"`
 }
 
-// Checker holds the prelude for one contract.
+// Checker holds one rendered prelude and the name of the author file
+// checked against it.
 type Checker struct {
-	Contract   contract.Contract
 	AuthorName string
 	prelude    []byte
 	math       *types.Package
 	mathFset   *token.FileSet
 }
 
-// New renders the contract's prelude. A contract that doesn't pass its own
-// check is an error, shown beside the contract form rather than in the code.
-func New(c contract.Contract) (*Checker, error) {
-	pre, err := prelude.Render(c)
-	if err != nil {
-		return nil, err
-	}
-	return &Checker{Contract: c, AuthorName: prelude.AuthorFile(c.Profile()), prelude: pre}, nil
+// New checks files named authorName against prelude. prelude is the source
+// the compiler places in front of the author file. New copies those bytes.
+// This package does not render a prelude: the caller has already rendered
+// the one the compiler will use.
+func New(authorName string, prelude []byte) *Checker {
+	return &Checker{AuthorName: authorName, prelude: bytes.Clone(prelude)}
 }
 
-// Prelude is the generated source the author file is compiled with.
+// Prelude is the source the author file is checked against.
 func (k *Checker) Prelude() []byte { return k.prelude }
-
-// Guide is the author guide for this contract.
-func (k *Checker) Guide() []prelude.Section { return prelude.Guide(k.Contract) }
 
 type checked struct {
 	fset    *token.FileSet

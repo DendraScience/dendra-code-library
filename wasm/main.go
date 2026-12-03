@@ -1,12 +1,17 @@
 //go:build js && wasm
 
 // Command wasm runs the checker in a web worker. It sets globalThis.dendra
-// with four functions; each takes and returns JSON strings:
+// with four functions. check and members return JSON; hover returns text;
+// setPrelude returns JSON:
 //
-//	setContract(contract)        → {"guide": [...]} or {"error": "..."}
-//	check(source)                → [diagnostic, ...]
-//	members(source, byteOffset)  → [member, ...]
-//	hover(source, byteOffset)    → "text"
+//	setPrelude(authorFile, prelude) → {} or {"error": "..."}
+//	check(source)                   → [diagnostic, ...]
+//	members(source, byteOffset)     → [member, ...]
+//	hover(source, byteOffset)       → "text"
+//
+// The page gets the prelude and the author guide from the server. This
+// module does not render either, so it checks the same source the compiler
+// will compile.
 package main
 
 import (
@@ -14,7 +19,6 @@ import (
 	"syscall/js"
 
 	"github.com/dendrascience/dendra-code-library/lib/check"
-	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
 var checker *check.Checker
@@ -26,17 +30,16 @@ func jsonOf(v any) string {
 
 func main() {
 	api := map[string]any{
-		"setContract": js.FuncOf(func(_ js.Value, args []js.Value) any {
-			var c contract.Contract
-			if err := json.Unmarshal([]byte(args[0].String()), &c); err != nil {
-				return jsonOf(map[string]string{"error": err.Error()})
+		"setPrelude": js.FuncOf(func(_ js.Value, args []js.Value) any {
+			if len(args) < 2 {
+				return jsonOf(map[string]string{"error": "setPrelude needs the author file name and the prelude"})
 			}
-			k, err := check.New(c)
-			if err != nil {
-				return jsonOf(map[string]string{"error": err.Error()})
+			name, pre := args[0].String(), args[1].String()
+			if name == "" || pre == "" {
+				return jsonOf(map[string]string{"error": "setPrelude needs the author file name and the prelude"})
 			}
-			checker = k
-			return jsonOf(map[string]any{"guide": k.Guide()})
+			checker = check.New(name, []byte(pre))
+			return jsonOf(map[string]any{})
 		}),
 		"check": js.FuncOf(func(_ js.Value, args []js.Value) any {
 			if checker == nil {

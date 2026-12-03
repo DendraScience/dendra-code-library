@@ -9,26 +9,27 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-
-	metadatav3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/metadata/v3alpha1"
 )
 
 // Version is what dendra_abi must return.
 const Version = 1
 
-// FieldType is the metadata FieldType. 0 is Null() or a special value.
-// Authors and contract.json use the short names (DOUBLE, INTEGER, ...);
-// those are String and ParseFieldType, not the proto enum's own names.
-type FieldType metadatav3.FieldType
+// FieldType is the kind of a sample. 0 is Null() or a special value.
+// The numbers are the API's FieldType: FIELD_TYPE_BOOLEAN is 1, and so on.
+// lib/protoconv checks them against that enum, so this package does not
+// import protobuf. Authors and contract.json use the short names (DOUBLE,
+// INTEGER, ...); those are String and ParseFieldType, not the API enum's
+// own names.
+type FieldType int32
 
 const (
-	FieldTypeBoolean  FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_BOOLEAN)
-	FieldTypeInteger  FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_INTEGER)
-	FieldTypeDouble   FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_DOUBLE)
-	FieldTypeString   FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_STRING)
-	FieldTypeDate     FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_DATE)
-	FieldTypeTime     FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_TIME)
-	FieldTypeDatetime FieldType = FieldType(metadatav3.FieldType_FIELD_TYPE_DATETIME)
+	FieldTypeBoolean  FieldType = 1 // FIELD_TYPE_BOOLEAN
+	FieldTypeInteger  FieldType = 2 // FIELD_TYPE_INTEGER
+	FieldTypeDouble   FieldType = 3 // FIELD_TYPE_DOUBLE
+	FieldTypeString   FieldType = 4 // FIELD_TYPE_STRING
+	FieldTypeDate     FieldType = 5 // FIELD_TYPE_DATE
+	FieldTypeTime     FieldType = 6 // FIELD_TYPE_TIME
+	FieldTypeDatetime FieldType = 7 // FIELD_TYPE_DATETIME
 )
 
 var fieldTypeNames = map[FieldType]string{
@@ -71,6 +72,7 @@ type SpecialValue int32
 const (
 	// SpecialValueInvalid is Invalid(): the function ran, but the value
 	// can't be computed for this input (out of range, a failed reading).
+	// 1 is the API's SPECIAL_VALUE_INVALID.
 	SpecialValueInvalid SpecialValue = 1
 )
 

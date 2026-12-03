@@ -52,7 +52,7 @@ Generation needs a model. The server reads `LLM_BASE_URL`, `LLM_API_KEY`, and `L
 
 | Tier | When | Where it runs | What it gives |
 | --- | --- | --- | --- |
-| 1. Check | 120 ms after typing stops | Browser, in a web worker | Go's own type checker (`go/types`), compiled to WebAssembly, checks the file against the prelude for *this* contract. It gives problem markers, type-aware completion, and hover help. About 5–7 ms per check. |
+| 1. Check | 120 ms after typing stops | Browser, in a web worker | The server renders the prelude and the author guide for this contract (`POST /api/prelude`). Go's own type checker (`go/types`), compiled to WebAssembly, checks the file against that prelude. It gives problem markers, type-aware completion, and hover help. About 5–7 ms per check. The checker does not render a prelude, so it cannot disagree with the compile. |
 | 2. Build | 700 ms after a clean check | Server | TinyGo compiles the real module with the pinned flags (about 0.5 s, or a cache hit), then the examples run on the server's host. Problems only TinyGo finds come back as markers too. |
 | 3. Run | Every build | Browser | The compiled module comes back with the build and runs in the page: the curve (120 calls) and Try it answer with no round trip. |
 
@@ -116,9 +116,9 @@ The `math` stub the browser checker uses is generated from your Go installation:
 
 | Path | What it is |
 | --- | --- |
-| `lib/check` | The checker: renders the prelude for a contract, type-checks the author file, and answers completion and hover questions. Runs natively in tests and as WebAssembly from `wasm/build.sh`. |
+| `lib/check` | The checker: type-checks the author file against a prelude the caller already rendered, and answers completion and hover questions. Runs natively in tests and as WebAssembly from `wasm/build.sh`. |
 | `lib/check/gen`, `mathstub.go.txt` | A bodiless copy of Go's `math` package, so the browser checker needs no Go installation. |
-| `server/` | `GET /api/library` (the gallery), `POST /api/build` (TinyGo compile, then the examples), `GET /api/config` and `POST /api/generate` (the generator, streamed one JSON object per line). Serves the built page. |
+| `server/` | `GET /api/library` (the gallery), `POST /api/prelude` (the rendered prelude and the author guide), `POST /api/build` (TinyGo compile, then the examples), `GET /api/config` and `POST /api/generate` (the generator, streamed one JSON object per line). Serves the built page. |
 | `web/src/main.ts` | The page: wires the editor, checker, build, curve, Try it, and proposed examples together. |
 | `web/src/start.ts` | The Start from dialog. |
 | `web/src/go-language.ts` | Monaco completion and hover for Go, scoped to what an author can use. |

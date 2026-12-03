@@ -1,6 +1,7 @@
 // Package contract reads and checks a function contract: what a function
 // declares about itself. The prelude, the compile step, the host, and the
-// test runners all start from it.
+// test runners all start from it. Turning these fields into a
+// FunctionDefinition, and back, is lib/protoconv.
 package contract
 
 import (

@@ -1,10 +1,11 @@
 // The checker runs here, off the main thread: Go's go/types, compiled to
-// WebAssembly (wasm/build.sh), with the contract's prelude and author guide.
+// WebAssembly (wasm/build.sh). The server has already rendered the prelude.
+// This worker only checks the author file against those bytes.
 
 declare const self: DedicatedWorkerGlobalScope & {
   Go: new () => { importObject: WebAssembly.Imports; run(i: WebAssembly.Instance): Promise<void> }
   dendra: {
-    setContract(contract: string): string
+    setPrelude(authorFile: string, prelude: string): string
     check(source: string): string
     members(source: string, offset: number): string
     hover(source: string, offset: number): string
@@ -12,7 +13,7 @@ declare const self: DedicatedWorkerGlobalScope & {
 }
 
 export type Request =
-  | { id: number; op: 'contract'; contract: string }
+  | { id: number; op: 'prelude'; authorFile: string; prelude: string }
   | { id: number; op: 'check'; source: string }
   | { id: number; op: 'members'; source: string; offset: number }
   | { id: number; op: 'hover'; source: string; offset: number }
@@ -39,8 +40,8 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     const start = performance.now()
     let result: unknown
     switch (req.op) {
-      case 'contract':
-        result = JSON.parse(self.dendra.setContract(req.contract))
+      case 'prelude':
+        result = JSON.parse(self.dendra.setPrelude(req.authorFile, req.prelude))
         break
       case 'check':
         result = JSON.parse(self.dendra.check(req.source)) ?? []

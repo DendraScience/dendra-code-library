@@ -4,13 +4,15 @@
 
 The library returns values, diagnostics, and a report of saved cases. It does not store functions, decide who may publish one, or serve traffic. Those belong to the API. The design is in [dendra-api-services/docs/code-library](https://github.com/dendrascience/dendra-api-services/tree/main/docs/code-library).
 
+The core packages import only the standard library, the same way [dendra-search](https://github.com/dendrascience/dendra-search) does, so they can be built for the browser. `lib/protoconv` is the one package that imports the API protos. A server uses it to turn a contract and a case table into protobuf messages and back. The checker does not. The caller hands it a prelude that has already been rendered, so the browser and the compiler cannot disagree about the source.
+
 ## Install
 
 ```bash
 go get github.com/dendrascience/dendra-code-library
 ```
 
-The module needs Go 1.27.4 or newer. Product packages depend on wazero and the published API protos (`buf.build/gen/go/dendrascience/api/protocolbuffers/go`). Build and test with `CGO_ENABLED=0`. `go test ./lib/...` does not need TinyGo: the host tests load checked-in modules.
+The module needs Go 1.27.4 or newer. `lib/host` and `lib/cases` depend on wazero. `lib/protoconv` depends on the published API protos (`buf.build/gen/go/dendrascience/api/protocolbuffers/go`). The other product packages depend on the standard library only. Build and test with `CGO_ENABLED=0`. `go test ./lib/...` does not need TinyGo: the host tests load checked-in modules. That test run includes the dependency check.
 
 ## Packages
 
@@ -18,17 +20,18 @@ These are the packages another service imports.
 
 | Package | What a host uses it for |
 | --- | --- |
-| `lib/abi` | Field types, profiles, and the `Value` a function reads and returns. The numbers are the API's `FieldType` and `FunctionType`. |
-| `lib/contract` | Reads and checks a contract, and converts those fields to and from a `FunctionDefinition`. |
-| `lib/prelude` | Renders the Go compiled in front of the author's file, and the author guide. |
-| `lib/check` | Checks one author file with `go/types`, and applies the source rules (imports, directives, `go`, channels, `select`, `init`). No TinyGo. |
+| `lib/abi` | Field types, profiles, attribute kinds, and the `Value` a function reads and returns. The numbers are plain constants with the same values as the API's `FieldType`, `FunctionType`, and `AttributeType`. |
+| `lib/contract` | Reads and checks a contract. |
+| `lib/prelude` | Renders the Go compiled in front of the author's file, and the author guide. Browser-safe, for a caller that renders. The checker does not import it. |
+| `lib/check` | Checks one author file with `go/types` against a prelude the caller rendered, and applies the source rules (imports, directives, `go`, channels, `select`, `init`). No TinyGo. |
 | `lib/compile` | Runs TinyGo with the pinned flags and maps errors onto the author's lines. |
 | `lib/host` | Loads a module, checks its imports and profile, and calls it. |
-| `lib/cases` | Runs a saved case list, from `tests.json` or from a `record_evaluate` `FunctionTestCase`. |
+| `lib/cases` | Runs a saved case list from `tests.json`. |
+| `lib/protoconv` | Converts a contract and a `record_evaluate` case table to and from the API protos, and runs those cases. The only package that imports protobuf. |
 
 `datapoint_evaluate` has a profile number and nothing else yet. A contract of that type is refused, and there is no host for it. `payload_transform` loads and runs; its row layout is still the one the ingest demo settled on.
 
-`wasm/build.sh` builds `lib/check` for the browser (`GOOS=js GOARCH=wasm`) and writes `check.wasm` plus `wasm_exec.js`. The page calls `dendra.setContract`, `dendra.check`, `dendra.members`, and `dendra.hover`.
+`wasm/build.sh` builds `lib/check` for the browser (`GOOS=js GOARCH=wasm`) and writes `check.wasm` plus `wasm_exec.js`. The page calls `dendra.setPrelude`, `dendra.check`, `dendra.members`, and `dendra.hover`. The server sends the rendered prelude. The guide is rendered beside it, not inside the checker. `check.wasm` is 8.0 MB raw and 2.2 MB gzip.
 
 ## Demos
 
