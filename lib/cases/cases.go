@@ -2,7 +2,7 @@
 // an input, the attributes and time to use, and the output expected. It runs
 // them against compiled WASM through the shared host, the same bytes the
 // pipeline would run. Turning a FunctionTestCase into one of these cases,
-// and back, is lib/protoconv.
+// and back, is dendra-api-services/lib/go/codeproto.
 package cases
 
 import (

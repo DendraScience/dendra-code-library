@@ -6,8 +6,8 @@ package abi
 // test_harness is not a catalog function type; it is the module a test
 // script compiles to, so it takes a number outside that range.
 // datapoint_evaluate is reserved: the number is assigned, and nothing here
-// compiles or runs it. lib/protoconv checks the catalog numbers against
-// the API enum.
+// compiles or runs it. dendra-api-services/lib/go/codeproto checks the
+// catalog numbers against the API enum.
 type Profile int32
 
 const (
@@ -43,9 +43,9 @@ func ParseProfile(s string) (Profile, bool) {
 
 // AttrType is the API's AttributeType number, which is also the
 // DatastreamAttribute oneof field number. 0 is a missing name. Every arm
-// binds, including delta and range. lib/protoconv checks these numbers
-// against the API enum. The guest slot stores this number in the field
-// guest-abi.md calls Kind.
+// binds, including delta and range. dendra-api-services/lib/go/codeproto
+// checks these numbers against the API enum. The guest slot stores this
+// number in the field guest-abi.md calls Kind.
 type AttrType int32
 
 const (

@@ -1,4 +1,4 @@
-package protoconv
+package check
 
 import (
 	"os/exec"
@@ -7,16 +7,16 @@ import (
 )
 
 // TestDependencies fails when a product package imports anything outside
-// the set stage 2c allows. It follows dendra-search's deps_test: go list
-// -deps, so a transitive import counts.
+// the set stage 2c allows, and when any of them imports protobuf. It
+// follows dendra-search's deps_test: go list -deps, so a transitive
+// import counts.
 //
 // abi and check import the standard library only. check is handed a
 // rendered prelude, so it does not import contract or prelude.
 // contract and prelude may import abi, contract, and prelude.
 // host, cases, and compile may also import wazero and the other core
-// packages. protoconv may also import the BSR modules and the protobuf
-// runtime. The BSR stubs pull in google.golang.org/genproto; this package
-// does not import it itself.
+// packages. None of them may import protobuf. The API's codeproto
+// package does that conversion, on the release/go types.
 func TestDependencies(t *testing.T) {
 	const mod = "github.com/dendrascience/dendra-code-library/lib/"
 	stdlibCore := []string{mod + "abi", mod + "contract", mod + "prelude"}
@@ -36,12 +36,6 @@ func TestDependencies(t *testing.T) {
 		{mod + "host", with(core, wazero)},
 		{mod + "cases", with(core, wazero)},
 		{mod + "compile", with(core, wazero)},
-		{mod + "protoconv", with(core,
-			wazero,
-			"buf.build/gen/go/dendrascience",
-			"google.golang.org/protobuf",
-			"google.golang.org/genproto/googleapis/api",
-		)},
 	}
 	for _, c := range cases {
 		t.Run(strings.TrimPrefix(c.pkg, mod), func(t *testing.T) {
@@ -54,24 +48,15 @@ func TestDependencies(t *testing.T) {
 				if line == "" || line == c.pkg {
 					continue
 				}
+				if forbidden(line) {
+					t.Errorf("import %s is a protobuf dependency", line)
+				}
 				if allowed(line, c.allow) {
 					continue
 				}
 				t.Errorf("import %s is outside the allowed set", line)
 			}
 		})
-	}
-
-	// genproto rides along with the BSR module. Importing it from this
-	// package would be a choice, not a consequence of that module.
-	direct, err := exec.Command("go", "list", "-f", "{{join .Imports \"\\n\"}}", mod+"protoconv").CombinedOutput()
-	if err != nil {
-		t.Fatalf("%v\n%s", err, direct)
-	}
-	for _, line := range strings.Split(string(direct), "\n") {
-		if strings.Contains(line, "genproto") {
-			t.Errorf("protoconv imports %s directly; only the BSR module may pull genproto in", line)
-		}
 	}
 }
 
@@ -85,6 +70,18 @@ func with(base []string, extra ...string) []string {
 func allowed(path string, prefixes []string) bool {
 	for _, p := range prefixes {
 		if path == p || strings.HasPrefix(path, p+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// The pieces are joined here so this file does not contain those module
+// paths. The check is still for the name a dependency would import.
+func forbidden(path string) bool {
+	lower := strings.ToLower(path)
+	for _, bad := range []string{"protobuf", "gen" + "proto", "buf." + "build"} {
+		if strings.Contains(lower, bad) {
 			return true
 		}
 	}

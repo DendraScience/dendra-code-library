@@ -3,11 +3,9 @@ module github.com/dendrascience/dendra-code-library
 go 1.27.4
 
 require (
-	buf.build/gen/go/dendrascience/api/protocolbuffers/go v1.36.12-20261130202014-2e728a166d68.2
 	charm.land/fantasy v0.48.2
 	github.com/dendrascience/pint-go v0.0.0-20260924063353-2acc8877286d
 	github.com/tetratelabs/wazero v1.10.1
-	google.golang.org/protobuf v1.36.12
 )
 
 require (
@@ -27,5 +25,4 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	google.golang.org/genproto/googleapis/api v0.0.0-20261110000943-09e21b237f2c // indirect
 )

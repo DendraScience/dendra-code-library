@@ -4,7 +4,7 @@
 
 The library returns values, diagnostics, and a report of saved cases. It does not store functions, decide who may publish one, or serve traffic. Those belong to the API. The design is in [dendra-api-services/docs/code-library](https://github.com/dendrascience/dendra-api-services/tree/main/docs/code-library).
 
-The core packages import only the standard library, the same way [dendra-search](https://github.com/dendrascience/dendra-search) does, so they can be built for the browser. `lib/protoconv` is the one package that imports the API protos. A server uses it to turn a contract and a case table into protobuf messages and back. The checker does not. The caller hands it a prelude that has already been rendered, so the browser and the compiler cannot disagree about the source.
+The core packages import only the standard library, the same way [dendra-search](https://github.com/dendrascience/dendra-search) does, so they can be built for the browser. This module imports no protobuf. Turning a contract and a case table into the API's protobuf messages, and back, is `lib/go/codeproto` in [dendra-api-services](https://github.com/dendrascience/dendra-api-services), on the `release/go` types the API already links. The checker does not convert anything. The caller hands it a prelude that has already been rendered, so the browser and the compiler cannot disagree about the source.
 
 ## Install
 
@@ -12,7 +12,7 @@ The core packages import only the standard library, the same way [dendra-search]
 go get github.com/dendrascience/dendra-code-library
 ```
 
-The module needs Go 1.27.4 or newer. `lib/host` and `lib/cases` depend on wazero. `lib/protoconv` depends on the published API protos (`buf.build/gen/go/dendrascience/api/protocolbuffers/go`). The other product packages depend on the standard library only. Build and test with `CGO_ENABLED=0`. `go test ./lib/...` does not need TinyGo: the host tests load checked-in modules. That test run includes the dependency check.
+The module needs Go 1.27.4 or newer. `lib/host` and `lib/cases` depend on wazero. The other product packages depend on the standard library only. Build and test with `CGO_ENABLED=0`. `go test ./lib/...` does not need TinyGo: the host tests load checked-in modules. That test run includes the dependency check.
 
 ## Packages
 
@@ -27,11 +27,10 @@ These are the packages another service imports.
 | `lib/compile` | Runs TinyGo with the pinned flags and maps errors onto the author's lines. |
 | `lib/host` | Loads a module, checks its imports and profile, and calls it. Compares the unit on a value, a delta, or a range when it binds. |
 | `lib/cases` | Runs a saved case list from `tests.json`. Each result carries the value the function returned. |
-| `lib/protoconv` | Converts a contract and a `record_evaluate` case table to and from the API protos, and runs those cases as `FunctionTestResult`s. The only package that imports protobuf. |
 
 A boolean, a double, a string, and the magnitude of a `value_with_unit` are a `Value`. A `delta_with_unit` is a `Delta` and a `range_with_unit` is a `Range`. Each has `Null`, `First`, and `Second`. `First` is the proto's `double_value1` and `Second` is `double_value2`. When an optional one is not set, `Null` is true and `First` and `Second` are `Null()`, not the number 0. The host writes both magnitudes and compares the unit the same way it does for `value_with_unit`.
 
-`RunTestCases` returns a `FunctionTestResult` for each case, with the case's arm set. The actual value is filled in when the function returned one, whether the case passed or the value was wrong. A trap sets the error and leaves the value unset. The runner reads the output type from the loaded module's contract. `datapoint_evaluate` is a case in that switch with no runner yet, so adding one does not change the call.
+`cases.Result` carries the value the function returned, on a pass and on a failed comparison. A trap sets `Error` and leaves the value null. The API's `codeproto.RunTestCases` turns that report into a `FunctionTestResult` per case and switches on the profile. `datapoint_evaluate` is a case in that switch with no runner yet, so adding one does not change the call.
 
 `datapoint_evaluate` has a profile number and nothing else yet. A contract of that type is refused, and there is no host for it. `payload_transform` loads and runs; its row layout is still the one the ingest demo settled on.
 

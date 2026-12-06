@@ -16,8 +16,9 @@ const Version = 1
 
 // FieldType is the kind of a sample. 0 is Null() or a special value.
 // The numbers are the API's FieldType: FIELD_TYPE_BOOLEAN is 1, and so on.
-// lib/protoconv checks them against that enum, so this package does not
-// import protobuf. Authors and contract.json use the short names (DOUBLE,
+// dendra-api-services/lib/go/codeproto checks them against that enum, so
+// this package does not import protobuf. Authors and contract.json use the
+// short names (DOUBLE,
 // INTEGER, ...); those are String and ParseFieldType, not the API enum's
 // own names.
 type FieldType int32
