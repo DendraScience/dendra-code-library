@@ -87,17 +87,66 @@ func TestCase(c cases.Case) (*codev3.FunctionTestCase, error) {
 	return &codev3.FunctionTestCase{Name: c.Name, Example: &codev3.FunctionTestCase_RecordEvaluate_{RecordEvaluate: re}}, nil
 }
 
-// RunTestCases converts record_evaluate examples and runs them on m.
-func RunTestCases(ctx context.Context, m *host.Module, tcs []*codev3.FunctionTestCase, timeType abi.FieldType) (cases.Report, error) {
+// RunTestCases runs a case table on m and returns one FunctionTestResult per
+// case. The arm matches the case. The actual value is set when the function
+// returned one, on a pass and on a failed comparison. A trap sets error and
+// leaves the value unset: the function did not return a sample.
+//
+// Types come from m.Contract, not from an argument. The profile selects the
+// runner. datapoint_evaluate has a number and no runner yet, so it is one
+// case in this switch rather than a change to the signature later.
+func RunTestCases(ctx context.Context, m *host.Module, tcs []*codev3.FunctionTestCase) ([]*codev3.FunctionTestResult, error) {
+	if m == nil {
+		return nil, fmt.Errorf("protoconv: module is missing")
+	}
+	switch m.Contract.Profile() {
+	case abi.ProfileRecordEvaluate:
+		return runRecordTests(ctx, m, tcs)
+	case abi.ProfileDatapointEvaluate:
+		return nil, fmt.Errorf("protoconv: datapoint_evaluate has no test runner yet")
+	default:
+		return nil, fmt.Errorf("protoconv: %s is not run as a function test case", m.Contract.Profile())
+	}
+}
+
+func runRecordTests(ctx context.Context, m *host.Module, tcs []*codev3.FunctionTestCase) ([]*codev3.FunctionTestResult, error) {
+	timeType := m.Contract.Output()
 	cs := make([]cases.Case, len(tcs))
 	for i, tc := range tcs {
 		c, err := CaseFromTest(tc, timeType)
 		if err != nil {
-			return cases.Report{}, err
+			return nil, err
 		}
 		cs[i] = c
 	}
-	return cases.Run(ctx, m, cs)
+	rep, err := cases.Run(ctx, m, cs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*codev3.FunctionTestResult, len(rep.Results))
+	for i, r := range rep.Results {
+		got, err := fieldFromValue(r.Actual)
+		if err != nil {
+			return nil, fmt.Errorf("protoconv: %s: actual: %w", r.Name, err)
+		}
+		want, err := fieldFromValue(cs[i].Want)
+		if err != nil {
+			return nil, fmt.Errorf("protoconv: %s: want: %w", r.Name, err)
+		}
+		// A trap or a refused bind leaves Actual null, so value is unset
+		// here, the same encoding as a returned Null(). Error is what tells
+		// those apart: it is set only when the function did not return.
+		out[i] = &codev3.FunctionTestResult{
+			Name:     r.Name,
+			Passed:   r.Pass,
+			Error:    r.Error,
+			LogLines: r.Logs,
+			Result: &codev3.FunctionTestResult_RecordEvaluate_{
+				RecordEvaluate: &codev3.FunctionTestResult_RecordEvaluate{Value: got, Want: want},
+			},
+		}
+	}
+	return out, nil
 }
 
 func valueFromField(fv *timev3.FieldValue, timeType abi.FieldType) (abi.Value, error) {
@@ -192,8 +241,22 @@ func attrFromProto(a *metadatav3.DatastreamAttribute) (cases.AttrValue, error) {
 		}
 		n := v.ValueWithUnit.DoubleValue
 		return cases.AttrValue{Value: &n, Unit: v.ValueWithUnit.UnitName}, nil
-	case *metadatav3.DatastreamAttribute_DeltaWithUnit_, *metadatav3.DatastreamAttribute_RangeWithUnit_:
-		return cases.AttrValue{}, fmt.Errorf("delta_with_unit and range_with_unit are not readable by a function yet")
+	case *metadatav3.DatastreamAttribute_DeltaWithUnit_:
+		if v.DeltaWithUnit == nil {
+			return cases.AttrValue{}, fmt.Errorf("delta_with_unit is missing")
+		}
+		return cases.AttrValue{
+			Delta: &cases.Pair{First: v.DeltaWithUnit.DoubleValue1, Second: v.DeltaWithUnit.DoubleValue2},
+			Unit:  v.DeltaWithUnit.UnitName,
+		}, nil
+	case *metadatav3.DatastreamAttribute_RangeWithUnit_:
+		if v.RangeWithUnit == nil {
+			return cases.AttrValue{}, fmt.Errorf("range_with_unit is missing")
+		}
+		return cases.AttrValue{
+			Range: &cases.Pair{First: v.RangeWithUnit.DoubleValue1, Second: v.RangeWithUnit.DoubleValue2},
+			Unit:  v.RangeWithUnit.UnitName,
+		}, nil
 	default:
 		return cases.AttrValue{}, fmt.Errorf("unknown attribute")
 	}
@@ -226,7 +289,19 @@ func attrToProto(a cases.AttrValue) (*metadatav3.DatastreamAttribute, error) {
 		return &metadatav3.DatastreamAttribute{Value: &metadatav3.DatastreamAttribute_ValueWithUnit_{
 			ValueWithUnit: &metadatav3.DatastreamAttribute_ValueWithUnit{DoubleValue: *a.Value, UnitName: a.Unit},
 		}}, nil
+	case a.Delta != nil && a.Unit != "":
+		return &metadatav3.DatastreamAttribute{Value: &metadatav3.DatastreamAttribute_DeltaWithUnit_{
+			DeltaWithUnit: &metadatav3.DatastreamAttribute_DeltaWithUnit{
+				DoubleValue1: a.Delta.First, DoubleValue2: a.Delta.Second, UnitName: a.Unit,
+			},
+		}}, nil
+	case a.Range != nil && a.Unit != "":
+		return &metadatav3.DatastreamAttribute{Value: &metadatav3.DatastreamAttribute_RangeWithUnit_{
+			RangeWithUnit: &metadatav3.DatastreamAttribute_RangeWithUnit{
+				DoubleValue1: a.Range.First, DoubleValue2: a.Range.Second, UnitName: a.Unit,
+			},
+		}}, nil
 	default:
-		return nil, fmt.Errorf("must be boolean, double, string, or value_with_unit")
+		return nil, fmt.Errorf("must be boolean, double, string, value_with_unit, delta_with_unit, or range_with_unit")
 	}
 }

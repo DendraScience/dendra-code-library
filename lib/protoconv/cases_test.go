@@ -1,17 +1,19 @@
 package protoconv
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	codev3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/codelibrary/v3alpha1"
-	metadatav3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/metadata/v3alpha1"
 	timev3 "buf.build/gen/go/dendrascience/api/protocolbuffers/go/dendra/api/timeseries/v3alpha1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
 	"github.com/dendrascience/dendra-code-library/lib/cases"
+	"github.com/dendrascience/dendra-code-library/lib/contract"
+	"github.com/dendrascience/dendra-code-library/lib/host"
 )
 
 func TestCaseRoundTrip(t *testing.T) {
@@ -44,7 +46,7 @@ func TestCaseRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Kind != abi.AttrValueWithUnit || got.Num != cr || got.Unit != "meter" {
+	if got.Type != abi.AttrValueWithUnit || got.Num != cr || got.Unit != "meter" {
 		t.Fatalf("attribute %+v", got)
 	}
 }
@@ -121,23 +123,57 @@ func TestDatapointEvaluateRefused(t *testing.T) {
 	}
 }
 
-func TestDeltaAttributeRefused(t *testing.T) {
-	_, err := CaseFromTest(&codev3.FunctionTestCase{
-		Name: "span",
-		Example: &codev3.FunctionTestCase_RecordEvaluate_{
-			RecordEvaluate: &codev3.FunctionTestCase_RecordEvaluate{
-				Input: &codev3.RecordEvaluateInput{
-					Value: &timev3.FieldValue{Value: &timev3.FieldValue_Dv{Dv: 1}},
-					Attributes: map[string]*metadatav3.DatastreamAttribute{
-						"Span": {Value: &metadatav3.DatastreamAttribute_DeltaWithUnit_{
-							DeltaWithUnit: &metadatav3.DatastreamAttribute_DeltaWithUnit{DoubleValue1: 1, DoubleValue2: 2},
-						}},
-					},
-				},
-			},
+func TestDeltaAndRangeRoundTrip(t *testing.T) {
+	in := cases.Case{
+		Name:  "span",
+		Input: abi.Double(1),
+		Attributes: map[string]cases.AttrValue{
+			"span": {Delta: &cases.Pair{First: 1.5, Second: 2.5}, Unit: "meter"},
+			"band": {Range: &cases.Pair{First: 0, Second: 10}, Unit: "degree_Celsius"},
 		},
-	}, abi.FieldTypeDouble)
-	if err == nil || !strings.Contains(err.Error(), "not readable") {
+		Want: abi.Double(3),
+	}
+	tc, err := TestCase(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attrs := tc.GetRecordEvaluate().Input.Attributes
+	d := attrs["span"].GetDeltaWithUnit()
+	if d.GetDoubleValue1() != 1.5 || d.GetDoubleValue2() != 2.5 || d.GetUnitName() != "meter" {
+		t.Fatalf("delta %+v", d)
+	}
+	r := attrs["band"].GetRangeWithUnit()
+	if r.GetDoubleValue1() != 0 || r.GetDoubleValue2() != 10 || r.GetUnitName() != "degree_Celsius" {
+		t.Fatalf("range %+v", r)
+	}
+	out, err := CaseFromTest(tc, abi.FieldTypeDouble)
+	if err != nil {
+		t.Fatal(err)
+	}
+	span, err := out.Attributes["span"].Attribute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if span.Type != abi.AttrDeltaWithUnit || span.Num != 1.5 || span.Num1 != 2.5 || span.Unit != "meter" {
+		t.Fatalf("span %+v", span)
+	}
+	band, err := out.Attributes["band"].Attribute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if band.Type != abi.AttrRangeWithUnit || band.Num != 0 || band.Num1 != 10 || band.Unit != "degree_Celsius" {
+		t.Fatalf("band %+v", band)
+	}
+}
+
+func TestRunTestCasesSwitchesOnProfile(t *testing.T) {
+	ctx := context.Background()
+	_, err := RunTestCases(ctx, &host.Module{Contract: contract.Contract{Type: "datapoint_evaluate"}}, nil)
+	if err == nil || !strings.Contains(err.Error(), "datapoint_evaluate") {
+		t.Fatalf("got %v", err)
+	}
+	_, err = RunTestCases(ctx, &host.Module{Contract: contract.Contract{Type: "payload_transform"}}, nil)
+	if err == nil || !strings.Contains(err.Error(), "payload_transform") {
 		t.Fatalf("got %v", err)
 	}
 }

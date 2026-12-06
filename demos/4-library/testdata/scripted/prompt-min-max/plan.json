@@ -8,7 +8,7 @@
   "input_unit": "",
   "output_type": "DOUBLE",
   "attributes": [
-    { "name": "min", "kind": "double_value", "required": true, "unit_name": "" },
-    { "name": "max", "kind": "double_value", "required": true, "unit_name": "" }
+    { "name": "min", "type": "double_value", "required": true, "unit_name": "" },
+    { "name": "max", "type": "double_value", "required": true, "unit_name": "" }
   ]
 }

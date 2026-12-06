@@ -4,6 +4,6 @@
   "input_unit_name": "meter",
   "output_unit_name": "meter",
   "attributes": [
-    { "name": "height", "kind": "value_with_unit", "unit_name": "meter", "required": true }
+    { "name": "height", "type": "value_with_unit", "unit_name": "meter", "required": true }
   ]
 }

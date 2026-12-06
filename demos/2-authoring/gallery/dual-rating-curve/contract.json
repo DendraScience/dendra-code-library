@@ -4,11 +4,11 @@
   "input_unit_name": "meter",
   "output_unit_name": "meter ** 3 / second",
   "attributes": [
-    { "name": "stream_threshold", "kind": "double_value", "required": true },
-    { "name": "zero_flow", "kind": "double_value", "required": true },
-    { "name": "CrH", "kind": "double_value", "required": true },
-    { "name": "exponentH", "kind": "double_value", "required": true },
-    { "name": "CrL", "kind": "double_value", "required": true },
-    { "name": "exponentL", "kind": "double_value", "required": true }
+    { "name": "stream_threshold", "type": "double_value", "required": true },
+    { "name": "zero_flow", "type": "double_value", "required": true },
+    { "name": "CrH", "type": "double_value", "required": true },
+    { "name": "exponentH", "type": "double_value", "required": true },
+    { "name": "CrL", "type": "double_value", "required": true },
+    { "name": "exponentL", "type": "double_value", "required": true }
   ]
 }

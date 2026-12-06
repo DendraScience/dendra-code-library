@@ -21,7 +21,7 @@ import (
 //	  "type": "record_evaluate",
 //	  "output_type": "DOUBLE",
 //	  "input_unit_name": "meter",
-//	  "attributes": [{"name": "Cr", "kind": "double_value", "required": true}]
+//	  "attributes": [{"name": "Cr", "type": "double_value", "required": true}]
 //	}
 type Contract struct {
 	// Type is the profile: record_evaluate, payload_transform, or test_harness.
@@ -41,11 +41,15 @@ type Contract struct {
 
 // Attribute is one declared datastream attribute.
 type Attribute struct {
-	Name     string `json:"name"`
-	Kind     string `json:"kind"`
+	Name string `json:"name"`
+	// Type is the DatastreamAttribute arm, the API's AttributeType:
+	// boolean_value, double_value, string_value, value_with_unit,
+	// delta_with_unit, or range_with_unit.
+	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
-	// UnitName is required for a value_with_unit. The host refuses an
-	// attribute in any other unit when it binds.
+	// UnitName is required for value_with_unit, delta_with_unit, and
+	// range_with_unit. The host compares it when it binds and refuses a
+	// different unit. It does not convert the magnitudes.
 	UnitName string `json:"unit_name,omitempty"`
 }
 
@@ -108,12 +112,12 @@ func (c Contract) Check() error {
 		if !attrName.MatchString(a.Name) {
 			return fmt.Errorf("contract: attribute name %q must start with a letter and use only letters, digits, and _", a.Name)
 		}
-		k, ok := abi.ParseAttrKind(a.Kind)
+		k, ok := abi.ParseAttrType(a.Type)
 		if !ok {
-			return fmt.Errorf("contract: attribute %s: kind %q is not boolean_value, double_value, string_value, or value_with_unit", a.Name, a.Kind)
+			return fmt.Errorf("contract: attribute %s: type %q is not a datastream attribute (boolean_value, double_value, string_value, value_with_unit, delta_with_unit, or range_with_unit)", a.Name, a.Type)
 		}
-		if (k == abi.AttrValueWithUnit) != (a.UnitName != "") {
-			return fmt.Errorf("contract: attribute %s: unit_name is required for value_with_unit and only allowed there", a.Name)
+		if k.HasUnit() != (a.UnitName != "") {
+			return fmt.Errorf("contract: attribute %s: unit_name is required for value_with_unit, delta_with_unit, and range_with_unit, and only allowed there", a.Name)
 		}
 		m := AccessorName(a.Name)
 		if prev, ok := seen[m]; ok {

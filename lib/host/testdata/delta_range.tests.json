@@ -1,0 +1,21 @@
+[
+  {
+    "name": "reads each magnitude in its own place",
+    "input": { "double": 1 },
+    "attributes": {
+      "span": { "delta": { "first": 2, "second": 3 }, "unit": "meter" },
+      "band": { "range": { "first": 4, "second": 5 }, "unit": "degree_Celsius" }
+    },
+    "want": { "double": 42 }
+  },
+  {
+    "name": "an optional delta adds its first magnitude",
+    "input": { "double": 1 },
+    "attributes": {
+      "span": { "delta": { "first": 2, "second": 3 }, "unit": "meter" },
+      "band": { "range": { "first": 4, "second": 5 }, "unit": "degree_Celsius" },
+      "offset": { "delta": { "first": 7, "second": 9 }, "unit": "meter" }
+    },
+    "want": { "double": 49 }
+  }
+]

@@ -323,7 +323,7 @@ type plan struct {
 
 type planAttr struct {
 	Name     string `json:"name"`
-	Kind     string `json:"kind" enum:"double_value,value_with_unit,boolean_value,string_value"`
+	Type     string `json:"type" enum:"double_value,value_with_unit,boolean_value,string_value"`
 	Required bool   `json:"required"`
 	UnitName string `json:"unit_name" description:"value_with_unit only: pint unit name"`
 }
@@ -373,8 +373,8 @@ func (s *session) contractOf(pl plan) (contract.Contract, string) {
 		*u.name = canon
 	}
 	for _, a := range pl.Attributes {
-		ca := contract.Attribute{Name: a.Name, Kind: a.Kind, Required: a.Required}
-		if a.Kind == "value_with_unit" {
+		ca := contract.Attribute{Name: a.Name, Type: a.Type, Required: a.Required}
+		if a.Type == "value_with_unit" {
 			canon, err := s.g.Units.Canonical(a.UnitName)
 			if err != nil {
 				return con, fmt.Sprintf("attribute %s: unit_name %q is not a unit pint knows", a.Name, a.UnitName)
@@ -605,7 +605,7 @@ func caseOf(dc draftCase, con contract.Contract) (cases.Case, string) {
 		decl := con.Attributes[i]
 		v := a.Value
 		var av cases.AttrValue
-		switch decl.Kind {
+		switch decl.Type {
 		case "double_value":
 			av.Double = &v
 		case "value_with_unit":
@@ -614,7 +614,7 @@ func caseOf(dc draftCase, con contract.Contract) (cases.Case, string) {
 			b := v != 0
 			av.Boolean = &b
 		default:
-			return c, fmt.Sprintf("attribute %s is a %s; generated tests set numbers only", a.Name, decl.Kind)
+			return c, fmt.Sprintf("attribute %s is a %s; generated tests set numbers only", a.Name, decl.Type)
 		}
 		if c.Attributes == nil {
 			c.Attributes = map[string]cases.AttrValue{}

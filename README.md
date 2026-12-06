@@ -20,14 +20,18 @@ These are the packages another service imports.
 
 | Package | What a host uses it for |
 | --- | --- |
-| `lib/abi` | Field types, profiles, attribute kinds, and the `Value` a function reads and returns. The numbers are plain constants with the same values as the API's `FieldType`, `FunctionType`, and `AttributeType`. |
+| `lib/abi` | Field types, profiles, attribute types, and the `Value` a function reads and returns. The numbers are plain constants with the same values as the API's `FieldType`, `FunctionType`, and `AttributeType`. Delta and range use the same attribute slot; it already holds a second magnitude. |
 | `lib/contract` | Reads and checks a contract. |
 | `lib/prelude` | Renders the Go compiled in front of the author's file, and the author guide. Browser-safe, for a caller that renders. The checker does not import it. |
 | `lib/check` | Checks one author file with `go/types` against a prelude the caller rendered, and applies the source rules (imports, directives, `go`, channels, `select`, `init`). No TinyGo. |
 | `lib/compile` | Runs TinyGo with the pinned flags and maps errors onto the author's lines. |
-| `lib/host` | Loads a module, checks its imports and profile, and calls it. |
-| `lib/cases` | Runs a saved case list from `tests.json`. |
-| `lib/protoconv` | Converts a contract and a `record_evaluate` case table to and from the API protos, and runs those cases. The only package that imports protobuf. |
+| `lib/host` | Loads a module, checks its imports and profile, and calls it. Compares the unit on a value, a delta, or a range when it binds. |
+| `lib/cases` | Runs a saved case list from `tests.json`. Each result carries the value the function returned. |
+| `lib/protoconv` | Converts a contract and a `record_evaluate` case table to and from the API protos, and runs those cases as `FunctionTestResult`s. The only package that imports protobuf. |
+
+A boolean, a double, a string, and the magnitude of a `value_with_unit` are a `Value`. A `delta_with_unit` is a `Delta` and a `range_with_unit` is a `Range`. Each has `Null`, `First`, and `Second`. `First` is the proto's `double_value1` and `Second` is `double_value2`. When an optional one is not set, `Null` is true and `First` and `Second` are `Null()`, not the number 0. The host writes both magnitudes and compares the unit the same way it does for `value_with_unit`.
+
+`RunTestCases` returns a `FunctionTestResult` for each case, with the case's arm set. The actual value is filled in when the function returned one, whether the case passed or the value was wrong. A trap sets the error and leaves the value unset. The runner reads the output type from the loaded module's contract. `datapoint_evaluate` is a case in that switch with no runner yet, so adding one does not change the call.
 
 `datapoint_evaluate` has a profile number and nothing else yet. A contract of that type is refused, and there is no host for it. `payload_transform` loads and runs; its row layout is still the one the ingest demo settled on.
 
@@ -76,6 +80,9 @@ cd tinygo && CGO_ENABLED=0 go test ./...
 ```bash
 CGO_ENABLED=0 go test ./lib/...
 ./wasm/build.sh
+go run ./lib/host/rebuild_fixtures.go
 ```
 
 `go test ./lib/...` needs no network and no TinyGo. `./wasm/build.sh path/to/check.wasm` writes the module and `wasm_exec.js` next to it.
+
+`go run ./lib/host/rebuild_fixtures.go` recompiles the wasm fixtures in `lib/host/testdata` from the author file beside each one. It needs TinyGo 0.43. The tests load those files; they do not compile them.

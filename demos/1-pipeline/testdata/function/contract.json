@@ -4,6 +4,6 @@
   "input_unit_name": "degC",
   "output_unit_name": "degC",
   "attributes": [
-    { "name": "offset", "kind": "double_value", "required": true }
+    { "name": "offset", "type": "double_value", "required": true }
   ]
 }

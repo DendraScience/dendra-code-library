@@ -3,8 +3,8 @@
 // A missing optional attribute reads as Null().
 type Attributes struct{}
 {{range .Attrs}}
-// {{.Accessor}} reads attribute "{{.Name}}" ({{.Kind}}{{if .UnitName}}, in {{.UnitName}}{{end}}{{if .Required}}, required{{end}}).
-func (Attributes) {{.Accessor}}() Value { return attrAt({{.Index}}) }
+// {{.Accessor}} reads attribute "{{.Name}}" ({{.Type}}{{if .UnitName}}, in {{.UnitName}}{{end}}{{if .Required}}, required{{end}}).
+func (Attributes) {{.Accessor}}() {{.GoType}} { return {{.Read}}({{.Index}}) }
 {{end}}
 // Context is what a function knows besides its input.
 type Context struct {
@@ -58,7 +58,96 @@ func attrAt(i int) Value {
 	}
 	return Null()
 }
+{{if .HasDelta}}
+const kindDeltaWithUnit int32 = 4 // delta_with_unit, the DatastreamAttribute field number
 
+// Delta is a delta_with_unit attribute: two magnitudes in the contract's unit.
+// The prelude does not decide which magnitude is the start or the change.
+// First is double_value1 and Second is double_value2.
+type Delta struct {
+	missing bool
+	first   float64
+	second  float64
+}
+
+// Null reports that the datastream does not set this optional attribute.
+func (d Delta) Null() bool { return d.missing }
+
+// First is double_value1, as a double Value. It is Null when the attribute
+// is not set, not the number 0.
+func (d Delta) First() Value {
+	if d.missing {
+		return Null()
+	}
+	return Double(d.first)
+}
+
+// Second is double_value2, as a double Value. It is Null when the attribute
+// is not set, not the number 0.
+func (d Delta) Second() Value {
+	if d.missing {
+		return Null()
+	}
+	return Double(d.second)
+}
+
+func deltaAt(i int) Delta {
+	s := attrSlots[i]
+	switch s.Kind {
+	case 0:
+		return Delta{missing: true}
+	case kindDeltaWithUnit:
+		return Delta{first: s.Num0, second: s.Num1}
+	default:
+		abort("attribute kind")
+	}
+	return Delta{}
+}
+{{end}}{{if .HasRange}}
+const kindRangeWithUnit int32 = 5 // range_with_unit, the DatastreamAttribute field number
+
+// Range is a range_with_unit attribute: two magnitudes in the contract's unit.
+// First is double_value1 and Second is double_value2.
+type Range struct {
+	missing bool
+	first   float64
+	second  float64
+}
+
+// Null reports that the datastream does not set this optional attribute.
+func (r Range) Null() bool { return r.missing }
+
+// First is double_value1, as a double Value. It is Null when the attribute
+// is not set, not the number 0.
+func (r Range) First() Value {
+	if r.missing {
+		return Null()
+	}
+	return Double(r.first)
+}
+
+// Second is double_value2, as a double Value. It is Null when the attribute
+// is not set, not the number 0.
+func (r Range) Second() Value {
+	if r.missing {
+		return Null()
+	}
+	return Double(r.second)
+}
+
+func rangeAt(i int) Range {
+	s := attrSlots[i]
+	switch s.Kind {
+	case 0:
+		return Range{missing: true}
+	case kindRangeWithUnit:
+		return Range{first: s.Num0, second: s.Num1}
+	default:
+		abort("attribute kind")
+	}
+	return Range{}
+}
+{{end}}
 //export dendra_attr
 func exportAttr() int32 { return int32(uintptr(unsafe.Pointer(&attrSlots[0]))) }
 

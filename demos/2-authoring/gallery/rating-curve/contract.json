@@ -4,8 +4,8 @@
   "input_unit_name": "meter",
   "output_unit_name": "meter ** 3 / second",
   "attributes": [
-    { "name": "Cr", "kind": "double_value", "required": true },
-    { "name": "zero_flow", "kind": "double_value", "required": true },
-    { "name": "exponent", "kind": "double_value", "required": true }
+    { "name": "Cr", "type": "double_value", "required": true },
+    { "name": "zero_flow", "type": "double_value", "required": true },
+    { "name": "exponent", "type": "double_value", "required": true }
   ]
 }

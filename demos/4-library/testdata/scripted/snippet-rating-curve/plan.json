@@ -9,8 +9,8 @@
   "output_unit": "m**3/s",
   "output_type": "DOUBLE",
   "attributes": [
-    { "name": "Cr", "kind": "double_value", "required": true, "unit_name": "" },
-    { "name": "zero_flow", "kind": "double_value", "required": true, "unit_name": "" },
-    { "name": "exponent", "kind": "double_value", "required": true, "unit_name": "" }
+    { "name": "Cr", "type": "double_value", "required": true, "unit_name": "" },
+    { "name": "zero_flow", "type": "double_value", "required": true, "unit_name": "" },
+    { "name": "exponent", "type": "double_value", "required": true, "unit_name": "" }
   ]
 }

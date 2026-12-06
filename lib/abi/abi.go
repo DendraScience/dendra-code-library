@@ -1,5 +1,5 @@
 // Package abi holds the host side of the guest ABI: field types, the Value a
-// function reads and returns, attribute kinds, profiles, and the byte layout
+// function reads and returns, attribute types, profiles, and the byte layout
 // of the headers in guest memory. The guest side is the generated prelude
 // (package prelude). Both follow dendra-api-services/docs/code-library/guest-abi.md.
 package abi

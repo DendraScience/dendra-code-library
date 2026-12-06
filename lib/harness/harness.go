@@ -130,23 +130,23 @@ func (r *runner) bind(c Case) error {
 // attribute turns a script's Value into the attribute the contract declares.
 // A value_with_unit takes the contract's unit.
 func attribute(decl contract.Attribute, v abi.Value) (host.Attribute, error) {
-	kind, _ := abi.ParseAttrKind(decl.Kind)
+	attrType, _ := abi.ParseAttrType(decl.Type)
 	switch {
-	case kind == abi.AttrBoolean && v.Type == abi.FieldTypeBoolean:
+	case attrType == abi.AttrBoolean && v.Type == abi.FieldTypeBoolean:
 		return host.BoolAttr(v.Bits != 0), nil
-	case kind == abi.AttrString && v.Type == abi.FieldTypeString:
+	case attrType == abi.AttrString && v.Type == abi.FieldTypeString:
 		return host.StringAttr(v.Str), nil
-	case kind == abi.AttrDouble || kind == abi.AttrValueWithUnit:
+	case attrType == abi.AttrDouble || attrType == abi.AttrValueWithUnit:
 		f, ok := v.Float()
 		if !ok {
 			break
 		}
-		if kind == abi.AttrDouble {
+		if attrType == abi.AttrDouble {
 			return host.DoubleAttr(f), nil
 		}
 		return host.UnitAttr(f, decl.UnitName), nil
 	}
-	return host.Attribute{}, fmt.Errorf("attribute %q is a %s; the script set %s", decl.Name, decl.Kind, v.Text())
+	return host.Attribute{}, fmt.Errorf("attribute %q is a %s; the script set %s", decl.Name, decl.Type, v.Text())
 }
 
 func (r *runner) example(c Case) (bool, string) {

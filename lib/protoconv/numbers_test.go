@@ -48,7 +48,7 @@ func TestEnumNumbersMatchAPI(t *testing.T) {
 		t.Fatalf("test_harness (%d) collides with a catalog function type", abi.ProfileTestHarness)
 	}
 
-	kinds := map[abi.AttrKind]codev3.AttributeType{
+	types := map[abi.AttrType]codev3.AttributeType{
 		abi.AttrBoolean:       codev3.AttributeType_ATTRIBUTE_TYPE_BOOLEAN,
 		abi.AttrDouble:        codev3.AttributeType_ATTRIBUTE_TYPE_DOUBLE,
 		abi.AttrString:        codev3.AttributeType_ATTRIBUTE_TYPE_STRING,
@@ -56,10 +56,10 @@ func TestEnumNumbersMatchAPI(t *testing.T) {
 		abi.AttrRangeWithUnit: codev3.AttributeType_ATTRIBUTE_TYPE_RANGE_WITH_UNIT,
 		abi.AttrValueWithUnit: codev3.AttributeType_ATTRIBUTE_TYPE_VALUE_WITH_UNIT,
 	}
-	if len(kinds)+1 != len(codev3.AttributeType_name) {
-		t.Fatalf("abi lists %d attribute kinds; the API has %d besides unspecified", len(kinds), len(codev3.AttributeType_name)-1)
+	if len(types)+1 != len(codev3.AttributeType_name) {
+		t.Fatalf("abi lists %d attribute types; the API has %d besides unspecified", len(types), len(codev3.AttributeType_name)-1)
 	}
-	for got, proto := range kinds {
+	for got, proto := range types {
 		if int32(got) != int32(proto) {
 			t.Errorf("%s is %d in abi and %d in the API", proto, got, int32(proto))
 		}

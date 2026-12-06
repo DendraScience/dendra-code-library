@@ -30,8 +30,8 @@ type Host struct {
 // Options configures a Host.
 type Options struct {
 	// CanonicalUnit maps a unit name to its canonical form so "m" and "meter"
-	// compare equal when binding a value_with_unit. nil compares the names as
-	// written.
+	// compare equal when binding a value, delta, or range that carries a unit.
+	// nil compares the names as written. The magnitudes are not converted.
 	CanonicalUnit func(string) (string, error)
 }
 

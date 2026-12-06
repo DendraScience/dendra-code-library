@@ -36,7 +36,7 @@ func ContractOf(functionType codev3.FunctionType, def *codev3.FunctionDefinition
 		}
 		c.Attributes = append(c.Attributes, contract.Attribute{
 			Name:     spec.Name,
-			Kind:     abi.AttrKind(spec.Type).String(),
+			Type:     abi.AttrType(spec.Type).String(),
 			Required: spec.Required,
 			UnitName: spec.UnitName,
 		})
@@ -66,9 +66,9 @@ func WriteContract(c contract.Contract, def *codev3.FunctionDefinition) (codev3.
 	}
 	specs := make([]*codev3.AttributeSpec, len(c.Attributes))
 	for i, a := range c.Attributes {
-		k, ok := abi.ParseAttrKind(a.Kind)
+		k, ok := abi.ParseAttrType(a.Type)
 		if !ok {
-			return 0, fmt.Errorf("contract: attribute %s: kind %q is not readable by a function", a.Name, a.Kind)
+			return 0, fmt.Errorf("contract: attribute %s: type %q is not readable by a function", a.Name, a.Type)
 		}
 		specs[i] = &codev3.AttributeSpec{
 			Name:     a.Name,

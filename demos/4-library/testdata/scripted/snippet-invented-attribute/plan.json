@@ -8,7 +8,7 @@
   "input_unit": "",
   "output_type": "DOUBLE",
   "attributes": [
-    { "name": "scale", "kind": "double_value", "required": true, "unit_name": "" },
-    { "name": "offset", "kind": "double_value", "required": true, "unit_name": "" }
+    { "name": "scale", "type": "double_value", "required": true, "unit_name": "" },
+    { "name": "offset", "type": "double_value", "required": true, "unit_name": "" }
   ]
 }

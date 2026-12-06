@@ -8,6 +8,6 @@
   "input_unit": "meter",
   "output_type": "DOUBLE",
   "attributes": [
-    { "name": "height", "kind": "value_with_unit", "required": true, "unit_name": "meter" }
+    { "name": "height", "type": "value_with_unit", "required": true, "unit_name": "meter" }
   ]
 }

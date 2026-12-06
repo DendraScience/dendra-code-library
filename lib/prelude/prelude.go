@@ -15,8 +15,10 @@ import (
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
-// Version changes whenever generated code changes. It is part of the compile
-// cache key and is recorded on proposals.
+// Version changes whenever generated code changes for a contract that already
+// rendered. It is part of the compile cache key and is recorded on proposals.
+// Delta and Range are emitted only when the contract declares those
+// attributes, so a contract without them still renders this same text.
 const Version = "3"
 
 //go:embed templates/*.tmpl
@@ -40,9 +42,11 @@ type attrData struct {
 	Index    int
 	Name     string
 	Accessor string
-	Kind     string
+	Type     string // boolean_value, double_value, and the other AttributeType names
 	UnitName string
 	Required bool
+	GoType   string // Value, Delta, or Range
+	Read     string // attrAt, deltaAt, or rangeAt
 }
 
 type data struct {
@@ -52,6 +56,8 @@ type data struct {
 	OutputConst   string
 	Attrs         []attrData
 	AttrSlots     int
+	HasDelta      bool
+	HasRange      bool
 }
 
 // Render returns prelude.go for the contract.
@@ -67,10 +73,20 @@ func Render(c contract.Contract) ([]byte, error) {
 		AttrSlots:     max(1, len(c.Attributes)),
 	}
 	for i, a := range c.Attributes {
-		d.Attrs = append(d.Attrs, attrData{
+		ad := attrData{
 			Index: i, Name: a.Name, Accessor: contract.AccessorName(a.Name),
-			Kind: a.Kind, UnitName: a.UnitName, Required: a.Required,
-		})
+			Type: a.Type, UnitName: a.UnitName, Required: a.Required,
+			GoType: "Value", Read: "attrAt",
+		}
+		switch a.Type {
+		case "delta_with_unit":
+			ad.GoType, ad.Read = "Delta", "deltaAt"
+			d.HasDelta = true
+		case "range_with_unit":
+			ad.GoType, ad.Read = "Range", "rangeAt"
+			d.HasRange = true
+		}
+		d.Attrs = append(d.Attrs, ad)
 	}
 	parts := []string{"value.go.tmpl"}
 	switch p {
@@ -165,17 +181,39 @@ func Guide(c contract.Contract) []Section {
 	}
 	if p != abi.ProfileTestHarness {
 		ctx := []Entry{{"ctx.TimeUnixMilli", "The record time, in milliseconds since 1970 UTC."}}
+		var hasDelta, hasRange bool
 		for _, a := range c.Attributes {
-			help := fmt.Sprintf("Attribute %q (%s", a.Name, a.Kind)
+			switch a.Type {
+			case "delta_with_unit":
+				hasDelta = true
+			case "range_with_unit":
+				hasRange = true
+			}
+			help := fmt.Sprintf("Attribute %q (%s", a.Name, a.Type)
 			if a.UnitName != "" {
 				help += ", in " + a.UnitName
 			}
-			if a.Required {
+			switch {
+			case a.Required:
 				help += ", required"
-			} else {
+			case a.Type == "delta_with_unit" || a.Type == "range_with_unit":
+				help += ", optional: Null() is true when the datastream does not set it"
+			default:
 				help += ", optional: Null() when the datastream does not set it"
 			}
 			ctx = append(ctx, Entry{"ctx.Attributes." + contract.AccessorName(a.Name) + "()", help + ")."})
+		}
+		if hasDelta {
+			ctx = append(ctx, Entry{
+				"d.Null(), d.First(), d.Second()",
+				"A Delta. First is double_value1 and Second is double_value2, each a double Value. Both are Null() when d.Null() is true, not the number 0.",
+			})
+		}
+		if hasRange {
+			ctx = append(ctx, Entry{
+				"r.Null(), r.First(), r.Second()",
+				"A Range. First is double_value1 and Second is double_value2, each a double Value. Both are Null() when r.Null() is true, not the number 0.",
+			})
 		}
 		g = append(g, Section{"Context", ctx})
 	} else {

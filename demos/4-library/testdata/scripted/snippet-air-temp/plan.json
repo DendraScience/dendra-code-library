@@ -8,6 +8,6 @@
   "input_unit": "degC",
   "output_type": "DOUBLE",
   "attributes": [
-    { "name": "offset", "kind": "double_value", "required": true, "unit_name": "" }
+    { "name": "offset", "type": "double_value", "required": true, "unit_name": "" }
   ]
 }

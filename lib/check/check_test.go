@@ -110,6 +110,51 @@ func TestMembers(t *testing.T) {
 	}
 }
 
+func TestDeltaRangeTypes(t *testing.T) {
+	c := contract.Contract{
+		Type:       "record_evaluate",
+		OutputType: "DOUBLE",
+		Attributes: []contract.Attribute{
+			{Name: "span", Type: "delta_with_unit", Required: true, UnitName: "meter"},
+			{Name: "band", Type: "range_with_unit", Required: true, UnitName: "degree_Celsius"},
+			{Name: "offset", Type: "delta_with_unit", UnitName: "meter"},
+		},
+	}
+	pre, err := prelude.Render(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := New("evaluate.go", pre)
+	src := []byte(`package main
+
+func evaluate(in Value, ctx Context) Value {
+	span := ctx.Attributes.Span()
+	band := ctx.Attributes.Band()
+	sum := span.First().Double() + band.Second().Double()
+	offset := ctx.Attributes.Offset()
+	if !offset.Null() {
+		sum += offset.First().Double()
+	}
+	return Double(sum)
+}
+`)
+	if d := k.Check(src); len(d) != 0 {
+		t.Fatalf("%+v", d)
+	}
+	// A Range is not a Value, so .Double() is not a method on it.
+	bad := []byte("package main\n\nfunc evaluate(in Value, ctx Context) Value {\n\treturn ctx.Attributes.Band().Double()\n}\n")
+	d := k.Check(bad)
+	if len(d) == 0 || !strings.Contains(d[0].Message, "Double") {
+		t.Fatalf("got %+v", d)
+	}
+	probe := []byte(strings.Replace(string(bad), "Band().Double()", "Band().F", 1))
+	pos := strings.Index(string(probe), "Band().F") + len("Band().F")
+	got := names(k.Members(probe, pos))
+	if !slices.Equal(got, []string{"First", "Null", "Second"}) {
+		t.Fatalf("band.: %v", got)
+	}
+}
+
 func TestHover(t *testing.T) {
 	k, src := load(t, "rating-curve")
 	pos := strings.Index(string(src), "ZeroFlow()") + 2

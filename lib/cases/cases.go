@@ -39,13 +39,26 @@ type Case struct {
 	WantError  string               `json:"want_error,omitempty"`
 }
 
+// Pair is the two magnitudes of a delta or a range. First is the proto's
+// double_value1 and Second is double_value2. A test names them that way so
+// it does not guess which end of a delta is which. Zero is a real magnitude;
+// a missing attribute is a missing Pair, not a pair of zeros.
+type Pair struct {
+	First  float64 `json:"first"`
+	Second float64 `json:"second"`
+}
+
 // AttrValue is an attribute as a test writes it: {"double": 2},
-// {"boolean": true}, {"string": "x"}, or {"value": 2.5, "unit": "meter"}.
+// {"boolean": true}, {"string": "x"}, {"value": 2.5, "unit": "meter"},
+// {"delta": {"first": 1, "second": 2}, "unit": "meter"}, or
+// {"range": {"first": 0, "second": 10}, "unit": "meter"}.
 type AttrValue struct {
 	Boolean *bool    `json:"boolean,omitempty"`
 	Double  *float64 `json:"double,omitempty"`
 	String  *string  `json:"string,omitempty"`
 	Value   *float64 `json:"value,omitempty"`
+	Delta   *Pair    `json:"delta,omitempty"`
+	Range   *Pair    `json:"range,omitempty"`
 	Unit    string   `json:"unit,omitempty"`
 }
 
@@ -60,8 +73,12 @@ func (a AttrValue) Attribute() (host.Attribute, error) {
 		return host.StringAttr(*a.String), nil
 	case a.Value != nil && a.Unit != "":
 		return host.UnitAttr(*a.Value, a.Unit), nil
+	case a.Delta != nil && a.Unit != "":
+		return host.DeltaAttr(a.Delta.First, a.Delta.Second, a.Unit), nil
+	case a.Range != nil && a.Unit != "":
+		return host.RangeAttr(a.Range.First, a.Range.Second, a.Unit), nil
 	}
-	return host.Attribute{}, errors.New(`attribute must be {"double": n}, {"boolean": b}, {"string": s}, or {"value": n, "unit": u}`)
+	return host.Attribute{}, errors.New(`attribute must be {"double": n}, {"boolean": b}, {"string": s}, {"value": n, "unit": u}, {"delta": {"first": n, "second": n}, "unit": u}, or {"range": {"first": n, "second": n}, "unit": u}`)
 }
 
 // Attributes converts a case's attributes to the host form.
@@ -105,6 +122,15 @@ type Result struct {
 	Pass   bool     `json:"pass"`
 	Detail string   `json:"detail,omitempty"` // why it failed, for a person
 	Logs   []string `json:"logs,omitempty"`
+	// Actual is what a record_evaluate function returned, including Null()
+	// and Invalid(). A trap or a refused bind leaves it null and sets Error.
+	// A payload_transform row has no single value, so Actual stays empty
+	// and Detail carries the row.
+	Actual abi.Value `json:"actual,omitempty"`
+	// Error is set when the guest trapped or the call was refused. A value
+	// that simply does not match leaves Error empty: Actual is that value,
+	// and Detail says how it differed.
+	Error string `json:"error,omitempty"`
 }
 
 // Report is every case's outcome.
@@ -169,18 +195,19 @@ func Run(ctx context.Context, m *host.Module, cs []Case) (Report, error) {
 	var rep Report
 	for _, c := range cs {
 		logs = nil
-		res := Result{Name: c.Name}
-		res.Pass, res.Detail = runOne(fn, c)
+		res := runOne(fn, c)
 		res.Logs = logs
 		rep.Results = append(rep.Results, res)
 	}
 	return rep, nil
 }
 
-func runOne(fn *host.Function, c Case) (bool, string) {
+func runOne(fn *host.Function, c Case) Result {
+	res := Result{Name: c.Name}
 	attrs, err := Attributes(c.Attributes)
 	if err != nil {
-		return false, err.Error()
+		res.Detail, res.Error = err.Error(), err.Error()
+		return res
 	}
 	got, err := abi.Null(), fn.Bind(attrs)
 	if err == nil {
@@ -189,19 +216,28 @@ func runOne(fn *host.Function, c Case) (bool, string) {
 	if c.WantError != "" {
 		switch {
 		case err == nil:
-			return false, fmt.Sprintf("input  %s\nwant   an error containing %q\ngot    %s", c.Input.Text(), c.WantError, got.Text())
+			res.Actual = got
+			res.Detail = fmt.Sprintf("input  %s\nwant   an error containing %q\ngot    %s", c.Input.Text(), c.WantError, got.Text())
 		case !strings.Contains(err.Error(), c.WantError):
-			return false, fmt.Sprintf("input  %s\nwant   an error containing %q\ngot    %s", c.Input.Text(), c.WantError, err)
+			res.Error = err.Error()
+			res.Detail = fmt.Sprintf("input  %s\nwant   an error containing %q\ngot    %s", c.Input.Text(), c.WantError, err)
+		default:
+			res.Pass = true
 		}
-		return true, ""
+		return res
 	}
 	if err != nil {
-		return false, fmt.Sprintf("input  %s\n%s", c.Input.Text(), err)
+		res.Error = err.Error()
+		res.Detail = fmt.Sprintf("input  %s\n%s", c.Input.Text(), err)
+		return res
 	}
+	res.Actual = got
 	if got.Equal(c.Want, Tolerance(c.Tolerance, c.Want)) {
-		return true, ""
+		res.Pass = true
+		return res
 	}
-	return false, fmt.Sprintf("input  %s\nwant   %s\ngot    %s", c.Input.Text(), c.Want.Text(), got.Text())
+	res.Detail = fmt.Sprintf("input  %s\nwant   %s\ngot    %s", c.Input.Text(), c.Want.Text(), got.Text())
+	return res
 }
 
 // Tolerance is the tolerance a comparison uses: the given one, or 1e-9

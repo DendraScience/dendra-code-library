@@ -1,0 +1,9 @@
+{
+  "type": "record_evaluate",
+  "output_type": "DOUBLE",
+  "attributes": [
+    { "name": "span", "type": "delta_with_unit", "required": true, "unit_name": "meter" },
+    { "name": "band", "type": "range_with_unit", "required": true, "unit_name": "degree_Celsius" },
+    { "name": "offset", "type": "delta_with_unit", "unit_name": "meter" }
+  ]
+}

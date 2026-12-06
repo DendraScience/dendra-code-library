@@ -50,9 +50,9 @@ A rating curve uses the same formula at every stream gauge, but its coefficients
   "output_type": "DOUBLE",
   "input_unit_name": "meter",
   "attributes": [
-    { "name": "Cr", "kind": "double_value", "required": true },
-    { "name": "zero_flow", "kind": "double_value", "required": true },
-    { "name": "exponent", "kind": "double_value", "required": true }
+    { "name": "Cr", "type": "double_value", "required": true },
+    { "name": "zero_flow", "type": "double_value", "required": true },
+    { "name": "exponent", "type": "double_value", "required": true }
   ]
 }
 ```
@@ -72,9 +72,9 @@ Each attribute becomes a method on `ctx.Attributes`, with its name in CamelCase:
 
 `input_unit_name` says the function expects stage in meters. If the logger records feet, Dendra converts the value before your function sees it. Your code never converts units.
 
-### Kinds of attribute
+### Attribute types
 
-| `kind` | Use it for | Read it with |
+| `type` | Use it for | Read it with |
 | --- | --- | --- |
 | `double_value` | A plain number: a coefficient, a threshold | `.Double()` |
 | `value_with_unit` | A number with a physical unit. Add `"unit_name"`. | `.Double()`, always in the contract's unit |

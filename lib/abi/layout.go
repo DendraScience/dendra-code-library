@@ -41,23 +41,23 @@ func ParseProfile(s string) (Profile, bool) {
 	return 0, false
 }
 
-// AttrKind is the API's AttributeType number, which is also the
-// DatastreamAttribute oneof field number. 0 is a missing name. Delta and
-// range are numbered so a spec can name them; ParseAttrKind still rejects
-// them, because a function cannot read those arms yet. lib/protoconv checks
-// these numbers against the API enum.
-type AttrKind int32
+// AttrType is the API's AttributeType number, which is also the
+// DatastreamAttribute oneof field number. 0 is a missing name. Every arm
+// binds, including delta and range. lib/protoconv checks these numbers
+// against the API enum. The guest slot stores this number in the field
+// guest-abi.md calls Kind.
+type AttrType int32
 
 const (
-	AttrBoolean       AttrKind = 1 // ATTRIBUTE_TYPE_BOOLEAN
-	AttrDouble        AttrKind = 2 // ATTRIBUTE_TYPE_DOUBLE
-	AttrString        AttrKind = 3 // ATTRIBUTE_TYPE_STRING
-	AttrDeltaWithUnit AttrKind = 4 // ATTRIBUTE_TYPE_DELTA_WITH_UNIT
-	AttrRangeWithUnit AttrKind = 5 // ATTRIBUTE_TYPE_RANGE_WITH_UNIT
-	AttrValueWithUnit AttrKind = 6 // ATTRIBUTE_TYPE_VALUE_WITH_UNIT
+	AttrBoolean       AttrType = 1 // ATTRIBUTE_TYPE_BOOLEAN
+	AttrDouble        AttrType = 2 // ATTRIBUTE_TYPE_DOUBLE
+	AttrString        AttrType = 3 // ATTRIBUTE_TYPE_STRING
+	AttrDeltaWithUnit AttrType = 4 // ATTRIBUTE_TYPE_DELTA_WITH_UNIT
+	AttrRangeWithUnit AttrType = 5 // ATTRIBUTE_TYPE_RANGE_WITH_UNIT
+	AttrValueWithUnit AttrType = 6 // ATTRIBUTE_TYPE_VALUE_WITH_UNIT
 )
 
-var attrKindNames = map[AttrKind]string{
+var attrTypeNames = map[AttrType]string{
 	AttrBoolean:       "boolean_value",
 	AttrDouble:        "double_value",
 	AttrString:        "string_value",
@@ -66,25 +66,27 @@ var attrKindNames = map[AttrKind]string{
 	AttrValueWithUnit: "value_with_unit",
 }
 
-func (k AttrKind) String() string {
-	if n, ok := attrKindNames[k]; ok {
+func (t AttrType) String() string {
+	if n, ok := attrTypeNames[t]; ok {
 		return n
 	}
-	return "unknown attribute kind"
+	return "unknown attribute type"
 }
 
-// ParseAttrKind reads a contract attribute kind such as "double_value".
-// Delta and range are not readable by a function, so they are not accepted.
-func ParseAttrKind(s string) (AttrKind, bool) {
-	switch s {
-	case "boolean_value":
-		return AttrBoolean, true
-	case "double_value":
-		return AttrDouble, true
-	case "string_value":
-		return AttrString, true
-	case "value_with_unit":
-		return AttrValueWithUnit, true
+// HasUnit reports whether this type carries a unit name. The host compares
+// that name with the contract when it binds, and does not convert the
+// magnitudes.
+func (t AttrType) HasUnit() bool {
+	return t == AttrValueWithUnit || t == AttrDeltaWithUnit || t == AttrRangeWithUnit
+}
+
+// ParseAttrType reads a contract attribute type such as "double_value"
+// or "delta_with_unit". Every DatastreamAttribute arm is accepted.
+func ParseAttrType(s string) (AttrType, bool) {
+	for t, n := range attrTypeNames {
+		if n == s {
+			return t, true
+		}
 	}
 	return 0, false
 }

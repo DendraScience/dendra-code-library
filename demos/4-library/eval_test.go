@@ -233,9 +233,9 @@ func adapt(c cases.Case, con contract.Contract, u *units.Units, loose bool) (cas
 			num = v.Value
 		}
 		switch {
-		case decl.Kind == "double_value" && num != nil:
+		case decl.Type == "double_value" && num != nil:
 			out.Attributes[decl.Name] = cases.AttrValue{Double: num}
-		case decl.Kind == "value_with_unit" && num != nil:
+		case decl.Type == "value_with_unit" && num != nil:
 			val := *num
 			if v.Unit != "" && v.Unit != decl.UnitName {
 				conv, err := u.Converter(v.Unit, decl.UnitName)

@@ -12,20 +12,37 @@ import (
 )
 
 // Attribute is one datastream attribute value, as the DatastreamAttribute
-// oneof holds it.
+// oneof holds it. Num is the magnitude of a double or a value_with_unit,
+// and the first magnitude of a delta or a range. Num1 is the second.
+// Unit is set only when the type carries one.
 type Attribute struct {
-	Kind abi.AttrKind
+	Type abi.AttrType
 	Bool bool
 	Num  float64
+	Num1 float64
 	Str  string
-	Unit string // value_with_unit only
+	Unit string
 }
 
-func BoolAttr(v bool) Attribute      { return Attribute{Kind: abi.AttrBoolean, Bool: v} }
-func DoubleAttr(v float64) Attribute { return Attribute{Kind: abi.AttrDouble, Num: v} }
-func StringAttr(v string) Attribute  { return Attribute{Kind: abi.AttrString, Str: v} }
+func BoolAttr(v bool) Attribute      { return Attribute{Type: abi.AttrBoolean, Bool: v} }
+func DoubleAttr(v float64) Attribute { return Attribute{Type: abi.AttrDouble, Num: v} }
+func StringAttr(v string) Attribute  { return Attribute{Type: abi.AttrString, Str: v} }
 func UnitAttr(v float64, unit string) Attribute {
-	return Attribute{Kind: abi.AttrValueWithUnit, Num: v, Unit: unit}
+	return Attribute{Type: abi.AttrValueWithUnit, Num: v, Unit: unit}
+}
+
+// DeltaAttr is a delta_with_unit. first is double_value1 and second is
+// double_value2. The host compares unit with the contract and does not
+// convert either magnitude.
+func DeltaAttr(first, second float64, unit string) Attribute {
+	return Attribute{Type: abi.AttrDeltaWithUnit, Num: first, Num1: second, Unit: unit}
+}
+
+// RangeAttr is a range_with_unit. first is double_value1 and second is
+// double_value2. The host compares unit with the contract and does not
+// convert either magnitude.
+func RangeAttr(first, second float64, unit string) Attribute {
+	return Attribute{Type: abi.AttrRangeWithUnit, Num: first, Num1: second, Unit: unit}
 }
 
 // Function is a running record_evaluate module.
@@ -101,7 +118,9 @@ func (e *BindError) Error() string { return e.Msg }
 
 // Bind writes the datastream's attributes into guest memory once. Names the
 // contract does not declare are ignored. A missing required name, a value of
-// another kind, or a value_with_unit in another unit is a *BindError.
+// another type, or a value, delta, or range in another unit is a *BindError.
+// The unit is compared, never converted. Both magnitudes of a delta or a
+// range are written; the slot already has room for the second.
 func (f *Function) Bind(attrs map[string]Attribute) error {
 	slots, area, err := encodeAttributes(f.m.Contract, attrs, f.m.h.canon)
 	if err != nil {
@@ -122,13 +141,13 @@ func encodeAttributes(c contract.Contract, attrs map[string]Attribute, canon fun
 			}
 			continue
 		}
-		want, _ := abi.ParseAttrKind(decl.Kind)
-		if a.Kind != want {
-			return nil, nil, &BindError{fmt.Sprintf("attribute %q is a %s; the function expects a %s", decl.Name, a.Kind, want)}
+		want, _ := abi.ParseAttrType(decl.Type)
+		if a.Type != want {
+			return nil, nil, &BindError{fmt.Sprintf("attribute %q is a %s; the function expects a %s", decl.Name, a.Type, want)}
 		}
 		s := slots[i*abi.SlotSize : (i+1)*abi.SlotSize]
-		binary.LittleEndian.PutUint32(s[abi.SlotOffKind:], uint32(a.Kind))
-		switch a.Kind {
+		binary.LittleEndian.PutUint32(s[abi.SlotOffKind:], uint32(a.Type))
+		switch a.Type {
 		case abi.AttrBoolean:
 			if a.Bool {
 				binary.LittleEndian.PutUint64(s[abi.SlotOffNum0:], math.Float64bits(1))
@@ -139,7 +158,7 @@ func encodeAttributes(c contract.Contract, attrs map[string]Attribute, canon fun
 			binary.LittleEndian.PutUint32(s[abi.SlotOffStrOff:], uint32(len(area)))
 			binary.LittleEndian.PutUint32(s[abi.SlotOffStrLen:], uint32(len(a.Str)))
 			area = append(area, a.Str...)
-		case abi.AttrValueWithUnit:
+		case abi.AttrValueWithUnit, abi.AttrDeltaWithUnit, abi.AttrRangeWithUnit:
 			same, err := sameUnit(a.Unit, decl.UnitName, canon)
 			if err != nil {
 				return nil, nil, &BindError{fmt.Sprintf("attribute %q: %v", decl.Name, err)}
@@ -148,6 +167,9 @@ func encodeAttributes(c contract.Contract, attrs map[string]Attribute, canon fun
 				return nil, nil, &BindError{fmt.Sprintf("attribute %q is in %q; the function expects %q", decl.Name, a.Unit, decl.UnitName)}
 			}
 			binary.LittleEndian.PutUint64(s[abi.SlotOffNum0:], math.Float64bits(a.Num))
+			if a.Type != abi.AttrValueWithUnit {
+				binary.LittleEndian.PutUint64(s[abi.SlotOffNum1:], math.Float64bits(a.Num1))
+			}
 			binary.LittleEndian.PutUint32(s[abi.SlotOffStrOff:], uint32(len(area)))
 			binary.LittleEndian.PutUint32(s[abi.SlotOffUnitLen:], uint32(len(a.Unit)))
 			area = append(area, a.Unit...)

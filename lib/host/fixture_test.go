@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/dendrascience/dendra-code-library/lib/cases"
@@ -12,7 +13,8 @@ import (
 )
 
 // The wasm files are compiled guests. These tests only load them, so they
-// do not need TinyGo.
+// do not need TinyGo. The author source sits beside each wasm.
+// go run ./lib/host/rebuild_fixtures.go rebuilds them.
 func TestRecordEvaluateFixture(t *testing.T) {
 	ctx := context.Background()
 	h := newHost(t, ctx)
@@ -27,6 +29,61 @@ func TestRecordEvaluateFixture(t *testing.T) {
 	}
 	if !rep.Passed() {
 		t.Fatal(rep.Text())
+	}
+}
+
+func TestDeltaRangeFixture(t *testing.T) {
+	ctx := context.Background()
+	h := newHost(t, ctx)
+	m := loadFixture(t, ctx, h, "testdata/delta_range")
+	cs, err := cases.Read("testdata/delta_range.tests.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := cases.Run(ctx, m, cs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Passed() {
+		t.Fatal(rep.Text())
+	}
+	for _, r := range rep.Results {
+		if r.Actual.IsNull() {
+			t.Fatalf("%s: actual value is not set", r.Name)
+		}
+	}
+}
+
+func TestDeltaRangeUnitMismatch(t *testing.T) {
+	ctx := context.Background()
+	h := newHost(t, ctx)
+	m := loadFixture(t, ctx, h, "testdata/delta_range")
+	fn, err := m.NewFunction(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(fn.Close)
+
+	err = fn.Bind(map[string]host.Attribute{
+		"span": host.DeltaAttr(2, 3, "foot"),
+		"band": host.RangeAttr(4, 5, "degree_Celsius"),
+	})
+	if err == nil || !strings.Contains(err.Error(), `"span"`) || !strings.Contains(err.Error(), "foot") || !strings.Contains(err.Error(), "meter") {
+		t.Fatalf("delta unit: %v", err)
+	}
+	err = fn.Bind(map[string]host.Attribute{
+		"span": host.DeltaAttr(2, 3, "meter"),
+		"band": host.RangeAttr(4, 5, "kelvin"),
+	})
+	if err == nil || !strings.Contains(err.Error(), `"band"`) || !strings.Contains(err.Error(), "kelvin") || !strings.Contains(err.Error(), "degree_Celsius") {
+		t.Fatalf("range unit: %v", err)
+	}
+	err = fn.Bind(map[string]host.Attribute{
+		"span": host.DoubleAttr(2),
+		"band": host.RangeAttr(4, 5, "degree_Celsius"),
+	})
+	if err == nil || !strings.Contains(err.Error(), `"span"`) || !strings.Contains(err.Error(), "double_value") {
+		t.Fatalf("delta kind: %v", err)
 	}
 }
 
