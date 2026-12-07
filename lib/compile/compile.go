@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -17,7 +18,11 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
 	"github.com/dendrascience/dendra-code-library/lib/check"
@@ -25,17 +30,42 @@ import (
 	"github.com/dendrascience/dendra-code-library/lib/prelude"
 )
 
+// wasmTarget is TinyGo 0.43's wasm-unknown target with one added linker
+// flag, --max-memory for abi.MaxMemoryPages. The file is the pin. Compile
+// passes it as -target, and the cache key hashes these bytes rather than
+// the path of the scratch copy.
+//
+//go:embed wasm-unknown.json
+var wasmTarget []byte
+
 // Flags are the pinned TinyGo flags. The wasm-unknown target defaults to the
 // "leaking" collector, which never reuses memory: every STRING input or
 // transform row would grow the guest for the life of the instance.
 // -gc=conservative keeps memory flat for about 20 ns per call (demo 1.2).
+// Compile replaces -target=wasm-unknown with wasm-unknown.json from this
+// package, so the linker pin is not TinyGo's own copy of that target.
 var Flags = []string{"-target=wasm-unknown", "-scheduler=none", "-gc=conservative", "-no-debug"}
 
 // MaxSource bounds the author file.
 const MaxSource = 64 << 10
 
+// MaxWASM bounds the module TinyGo writes.
+const MaxWASM = 1 << 20
+
 // Timeout bounds one TinyGo run.
-const Timeout = 2 * time.Minute
+const Timeout = 30 * time.Second
+
+// AddressLimit is the virtual address space of one TinyGo process, in
+// bytes. Linux applies it with ulimit before exec. Other systems ignore it.
+const AddressLimit = 2 << 30
+
+// SlotWait is how long a cache miss waits for a compile slot.
+const SlotWait = 10 * time.Second
+
+// ErrBusy means every compile slot was taken for SlotWait. The code server
+// maps it to ResourceExhausted. A cache hit does not take a slot, so it
+// cannot return this error.
+var ErrBusy = errors.New("all compile slots are busy")
 
 // Diagnostic is one problem, on a line of the author file. The rules live in
 // check so the browser and this compiler report the same ones.
@@ -52,14 +82,26 @@ type Result struct {
 // OK reports whether the compile produced a module.
 func (r *Result) OK() bool { return len(r.Diagnostics) == 0 && r.WASM != nil }
 
-// Compiler runs TinyGo. It is safe for concurrent use.
+// Compiler runs TinyGo. It is safe for concurrent use. Zero values of the
+// limit fields mean the constants above. Slots == 0 means unlimited.
 type Compiler struct {
 	TinyGo   string // path to the tinygo binary
 	Version  string // `tinygo version` output, part of the cache key
 	CacheDir string // "" disables the cache
+
+	Timeout      time.Duration
+	MaxSource    int
+	MaxWASM      int
+	AddressLimit uint64
+	Slots        int
+	SlotWait     time.Duration
+
+	slotOnce sync.Once
+	slots    chan struct{}
 }
 
-// New finds TinyGo on PATH. cacheDir may be "".
+// New finds TinyGo on PATH. cacheDir may be "". The limit fields start at
+// the package constants; a caller may overwrite them before Compile.
 func New(cacheDir string) (*Compiler, error) {
 	bin, err := exec.LookPath("tinygo")
 	if err != nil {
@@ -74,17 +116,51 @@ func New(cacheDir string) (*Compiler, error) {
 			return nil, err
 		}
 	}
-	return &Compiler{TinyGo: bin, Version: strings.TrimSpace(string(out)), CacheDir: cacheDir}, nil
+	return &Compiler{
+		TinyGo:       bin,
+		Version:      strings.TrimSpace(string(out)),
+		CacheDir:     cacheDir,
+		Timeout:      Timeout,
+		MaxSource:    MaxSource,
+		MaxWASM:      MaxWASM,
+		AddressLimit: AddressLimit,
+		SlotWait:     SlotWait,
+	}, nil
 }
 
-// Compile builds one module. err is for problems with the build machinery;
-// problems with the author's code are diagnostics.
+func (c *Compiler) limits() {
+	if c.Timeout <= 0 {
+		c.Timeout = Timeout
+	}
+	if c.MaxSource <= 0 {
+		c.MaxSource = MaxSource
+	}
+	if c.MaxWASM <= 0 {
+		c.MaxWASM = MaxWASM
+	}
+	if c.AddressLimit == 0 {
+		c.AddressLimit = AddressLimit
+	}
+	if c.SlotWait <= 0 {
+		c.SlotWait = SlotWait
+	}
+	c.slotOnce.Do(func() {
+		if c.Slots > 0 {
+			c.slots = make(chan struct{}, c.Slots)
+		}
+	})
+}
+
+// Compile builds one module. err is for problems with the build machinery,
+// including ErrBusy. Problems with the author's code, or with the module
+// TinyGo produced, are diagnostics and are not cached.
 func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []byte) (*Result, error) {
+	c.limits()
 	if err := con.Check(); err != nil {
 		return &Result{Diagnostics: []Diagnostic{{Message: err.Error()}}}, nil
 	}
-	if len(author) > MaxSource {
-		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the file is %d bytes; the limit is %d", len(author), MaxSource)}}}, nil
+	if len(author) > c.MaxSource {
+		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the file is %d bytes; the limit is %d", len(author), c.MaxSource)}}}, nil
 	}
 	authorName := prelude.AuthorFile(con.Profile())
 	if d := check.CheckSource(authorName, author); len(d) > 0 {
@@ -99,16 +175,22 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	if wasm, ok := c.cached(key); ok {
 		return &Result{WASM: wasm, Hash: hashOf(wasm), Cached: true}, nil
 	}
+	if err := c.acquire(ctx); err != nil {
+		return nil, err
+	}
+	defer c.release()
 
 	dir, err := os.MkdirTemp("", "codelib-build-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
+	targetPath := filepath.Join(dir, "wasm-unknown.json")
 	files := map[string][]byte{
-		"go.mod":     []byte("module guest\n\ngo 1.24\n"),
-		"prelude.go": pre,
-		authorName:   author,
+		"go.mod":            []byte("module guest\n\ngo 1.24\n"),
+		"prelude.go":        pre,
+		authorName:          author,
+		"wasm-unknown.json": wasmTarget,
 	}
 	for name, b := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
@@ -116,16 +198,25 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
-	args := append([]string{"build", "-o", "module.wasm"}, Flags...)
+	args := []string{"build", "-o", "module.wasm"}
+	for _, flag := range Flags {
+		if flag == "-target=wasm-unknown" || strings.HasPrefix(flag, "-target=") {
+			flag = "-target=" + targetPath
+		}
+		args = append(args, flag)
+	}
 	args = append(args, ".")
-	cmd := exec.CommandContext(ctx, c.TinyGo, args...)
+	cmd := c.command(ctx, args)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GOWORK=off")
 	out, err := cmd.CombinedOutput()
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return nil, fmt.Errorf("tinygo build timed out after %s", c.Timeout)
+	}
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("tinygo build timed out after %s", Timeout)
+		return nil, ctx.Err()
 	}
 	if err != nil {
 		d := diagnostics(out, authorName, author)
@@ -138,8 +229,106 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	if err != nil {
 		return nil, err
 	}
+	if len(wasm) > c.MaxWASM {
+		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the compiled module is %d bytes; the limit is %d", len(wasm), c.MaxWASM)}}}, nil
+	}
+	if d, ok := inspectModule(ctx, wasm, con.Profile()); ok {
+		return &Result{Diagnostics: []Diagnostic{d}}, nil
+	}
 	c.store(key, wasm)
 	return &Result{WASM: wasm, Hash: hashOf(wasm)}, nil
+}
+
+func (c *Compiler) acquire(ctx context.Context) error {
+	if c.slots == nil {
+		return nil
+	}
+	timer := time.NewTimer(c.SlotWait)
+	defer timer.Stop()
+	select {
+	case c.slots <- struct{}{}:
+		return nil
+	case <-timer.C:
+		return ErrBusy
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (c *Compiler) release() {
+	if c.slots == nil {
+		return
+	}
+	<-c.slots
+}
+
+// entryExport is the export that shows a module is the profile it claims.
+// A test harness does not export the author's tests function. The prelude
+// exports dendra_cases, and that is what the host calls.
+func entryExport(p abi.Profile) (string, bool) {
+	switch p {
+	case abi.ProfileRecordEvaluate:
+		return "evaluate", true
+	case abi.ProfilePayloadTransform:
+		return "transform", true
+	case abi.ProfileTestHarness:
+		return "dendra_cases", true
+	default:
+		return "", false
+	}
+}
+
+// inspectModule checks the module TinyGo wrote, without instantiating it.
+// The host's full export list and the ABI identity calls are stage 6a.
+// ok is true when d is a problem.
+func inspectModule(ctx context.Context, wasm []byte, profile abi.Profile) (Diagnostic, bool) {
+	rt := wazero.NewRuntime(ctx)
+	defer rt.Close(ctx)
+	compiled, err := rt.CompileModule(ctx, wasm)
+	if err != nil {
+		return Diagnostic{Message: fmt.Sprintf("the compiled module is not valid: %v", err)}, true
+	}
+	defer compiled.Close(ctx)
+
+	for _, f := range compiled.ImportedFunctions() {
+		mod, name, _ := f.Import()
+		if mod != "env" || name != "log" || !i32Pair(f) {
+			return Diagnostic{Message: fmt.Sprintf("the module imports %s.%s; only env.log (i32, i32) is allowed", mod, name)}, true
+		}
+	}
+	if len(compiled.ImportedMemories()) != 0 {
+		return Diagnostic{Message: "the module imports a memory; only env.log (i32, i32) is allowed"}, true
+	}
+
+	entry, ok := entryExport(profile)
+	if !ok {
+		return Diagnostic{Message: fmt.Sprintf("the module's profile %s has no entry export", profile)}, true
+	}
+	exports := compiled.ExportedFunctions()
+	for _, name := range []string{"dendra_abi", "dendra_profile", entry} {
+		if _, ok := exports[name]; !ok {
+			return Diagnostic{Message: fmt.Sprintf("the module is missing export %s", name)}, true
+		}
+	}
+
+	mems := compiled.ExportedMemories()
+	if len(mems) == 0 {
+		return Diagnostic{Message: "the module exports no memory, so it has no maximum"}, true
+	}
+	for name, mem := range mems {
+		max, limited := mem.Max()
+		if !limited {
+			return Diagnostic{Message: fmt.Sprintf("exported memory %s has no maximum", name)}, true
+		}
+		if max > abi.MaxMemoryPages {
+			return Diagnostic{Message: fmt.Sprintf("exported memory %s allows %d pages; the limit is %d", name, max, abi.MaxMemoryPages)}, true
+		}
+	}
+	return Diagnostic{}, false
+}
+
+func i32Pair(f api.FunctionDefinition) bool {
+	return len(f.ParamTypes()) == 2 && f.ParamTypes()[0] == api.ValueTypeI32 && f.ParamTypes()[1] == api.ValueTypeI32 && len(f.ResultTypes()) == 0
 }
 
 // CompileDir compiles a function folder: contract.json plus the profile's
@@ -204,7 +393,7 @@ func diagnostics(out []byte, authorName string, author []byte) []Diagnostic {
 
 func (c *Compiler) cacheKey(p abi.Profile, pre, author []byte) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%d\x00", c.Version, strings.Join(Flags, " "), prelude.Version, p)
+	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%x\x00%d\x00", c.Version, strings.Join(Flags, " "), prelude.Version, sha256.Sum256(wasmTarget), p)
 	h.Write(pre)
 	h.Write([]byte{0})
 	h.Write(author)
