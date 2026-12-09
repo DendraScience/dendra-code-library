@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,9 +56,17 @@ const MaxWASM = 1 << 20
 // Timeout bounds one TinyGo run.
 const Timeout = 30 * time.Second
 
-// AddressLimit is the virtual address space of one TinyGo process, in
-// bytes. Linux applies it with ulimit before exec. Other systems ignore it.
-const AddressLimit = 2 << 30
+// DataLimit is the writable memory (RLIMIT_DATA) of one TinyGo process,
+// in bytes: 512 MiB plus 16 MiB per CPU this process may run on. LLVM
+// starts a thread per CPU, and each thread's stack and malloc arena count
+// toward the limit. Measured on Linux with TinyGo 0.43: a cold compile
+// needs 256 MiB on 1 CPU and 384 MiB on 10. RLIMIT_AS is not used because
+// it counts reserved address space, and those per-thread reservations put
+// a normal compile above 2 GiB on 10 CPUs. Linux applies the limit with
+// ulimit before exec. Other systems ignore it.
+func DataLimit() uint64 {
+	return 512<<20 + 16<<20*uint64(runtime.NumCPU())
+}
 
 // SlotWait is how long a cache miss waits for a compile slot.
 const SlotWait = 10 * time.Second
@@ -83,25 +92,25 @@ type Result struct {
 func (r *Result) OK() bool { return len(r.Diagnostics) == 0 && r.WASM != nil }
 
 // Compiler runs TinyGo. It is safe for concurrent use. Zero values of the
-// limit fields mean the constants above. Slots == 0 means unlimited.
+// limit fields mean the defaults above. Slots == 0 means unlimited.
 type Compiler struct {
 	TinyGo   string // path to the tinygo binary
 	Version  string // `tinygo version` output, part of the cache key
 	CacheDir string // "" disables the cache
 
-	Timeout      time.Duration
-	MaxSource    int
-	MaxWASM      int
-	AddressLimit uint64
-	Slots        int
-	SlotWait     time.Duration
+	Timeout   time.Duration
+	MaxSource int
+	MaxWASM   int
+	DataLimit uint64
+	Slots     int
+	SlotWait  time.Duration
 
 	slotOnce sync.Once
 	slots    chan struct{}
 }
 
 // New finds TinyGo on PATH. cacheDir may be "". The limit fields start at
-// the package constants; a caller may overwrite them before Compile.
+// the package defaults; a caller may overwrite them before Compile.
 func New(cacheDir string) (*Compiler, error) {
 	bin, err := exec.LookPath("tinygo")
 	if err != nil {
@@ -117,14 +126,14 @@ func New(cacheDir string) (*Compiler, error) {
 		}
 	}
 	return &Compiler{
-		TinyGo:       bin,
-		Version:      strings.TrimSpace(string(out)),
-		CacheDir:     cacheDir,
-		Timeout:      Timeout,
-		MaxSource:    MaxSource,
-		MaxWASM:      MaxWASM,
-		AddressLimit: AddressLimit,
-		SlotWait:     SlotWait,
+		TinyGo:    bin,
+		Version:   strings.TrimSpace(string(out)),
+		CacheDir:  cacheDir,
+		Timeout:   Timeout,
+		MaxSource: MaxSource,
+		MaxWASM:   MaxWASM,
+		DataLimit: DataLimit(),
+		SlotWait:  SlotWait,
 	}, nil
 }
 
@@ -138,8 +147,8 @@ func (c *Compiler) limits() {
 	if c.MaxWASM <= 0 {
 		c.MaxWASM = MaxWASM
 	}
-	if c.AddressLimit == 0 {
-		c.AddressLimit = AddressLimit
+	if c.DataLimit == 0 {
+		c.DataLimit = DataLimit()
 	}
 	if c.SlotWait <= 0 {
 		c.SlotWait = SlotWait
@@ -210,7 +219,7 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	args = append(args, ".")
 	cmd := c.command(ctx, args)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GOWORK=off")
+	cmd.Env = childEnv()
 	out, err := cmd.CombinedOutput()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return nil, fmt.Errorf("tinygo build timed out after %s", c.Timeout)
@@ -237,6 +246,19 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	}
 	c.store(key, wasm)
 	return &Result{WASM: wasm, Hash: hashOf(wasm)}, nil
+}
+
+// childEnv passes TinyGo only what it needs to find its toolchain and its
+// cache. The server's environment holds service keys; the TinyGo child
+// does not get them.
+func childEnv() []string {
+	env := []string{"GOPROXY=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GOWORK=off"}
+	for _, name := range []string{"PATH", "HOME", "TMPDIR", "GOCACHE", "XDG_CACHE_HOME", "TINYGOROOT", "GOROOT"} {
+		if v, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+v)
+		}
+	}
+	return env
 }
 
 func (c *Compiler) acquire(ctx context.Context) error {

@@ -90,7 +90,8 @@ func checkSource(name string, src []byte) []Diagnostic {
 	}
 	for _, cg := range f.Comments {
 		for _, cm := range cg.List {
-			if strings.HasPrefix(cm.Text, "//export") || strings.HasPrefix(cm.Text, "//go:") {
+			if strings.HasPrefix(cm.Text, "//export") || strings.HasPrefix(cm.Text, "//go:") ||
+				strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(cm.Text, "//")), "+build") {
 				d = append(d, Diagnostic{Line: line(cm.Pos()), Message: msgDirective})
 			}
 		}

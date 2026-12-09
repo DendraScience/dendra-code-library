@@ -4,36 +4,90 @@ package compile
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
-// A normal compile has to succeed under the default address limit. If it
+// A normal compile has to succeed under the default data limit. If it
 // does not, the default is too low and should be raised; skipping the
 // limit would hide that.
-func TestAddressLimitAllowsACompile(t *testing.T) {
+func TestDataLimitAllowsACompile(t *testing.T) {
 	c, err := New("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, err := c.Compile(context.Background(), recordContract(), []byte(evalSource))
 	if err != nil || !res.OK() {
-		t.Fatalf("compile under %d bytes: %v %s", c.AddressLimit, err, summary(res))
+		t.Fatalf("compile under %d bytes: %v %s", c.DataLimit, err, summary(res))
+	}
+}
+
+func TestCheckDataLimit(t *testing.T) {
+	if err := CheckDataLimit(); err != nil {
+		t.Fatalf("this kernel does not enforce RLIMIT_DATA: %v", err)
+	}
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		value string
+		ok    bool
+	}{{"N\n", true}, {"0\n", true}, {"Y\n", false}, {"1\n", false}, {"?\n", false}} {
+		path := filepath.Join(dir, "param")
+		if err := os.WriteFile(path, []byte(tc.value), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkDataLimit(path); (err == nil) != tc.ok {
+			t.Errorf("%q: got %v, want ok=%v", tc.value, err, tc.ok)
+		}
+	}
+	if err := checkDataLimit(filepath.Join(dir, "absent")); err == nil {
+		t.Error("a missing parameter file was accepted")
 	}
 }
 
 // A limit too small for TinyGo to start fails the build. The failure is
 // returned; the module is not treated as a successful compile.
-func TestAddressLimitStopsTinyGo(t *testing.T) {
+func TestDataLimitStopsTinyGo(t *testing.T) {
 	c, err := New("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.AddressLimit = 8 << 20
+	c.DataLimit = 8 << 20
 	res, err := c.Compile(context.Background(), recordContract(), []byte(evalSource))
 	if err == nil {
-		t.Fatalf("compile succeeded under %d bytes: %s", c.AddressLimit, summary(res))
+		t.Fatalf("compile succeeded under %d bytes: %s", c.DataLimit, summary(res))
 	}
 	if res != nil && res.OK() {
 		t.Fatal("a limited compile returned wasm")
+	}
+}
+
+// bombSource asks the compiler for a 512 MiB constant. Without a limit,
+// TinyGo grows until the kernel kills it, which in a container takes the
+// whole server with it.
+const bombSource = `package main
+
+var big = [1 << 26]float64{1}
+
+func evaluate(in Value, ctx Context) Value {
+	return Double(big[0])
+}
+`
+
+// The default limit stops a compile-time memory bomb in the TinyGo child,
+// before it exhausts the container. A diagnostic or a timeout would mean
+// something other than the limit stopped it.
+func TestDataLimitStopsABomb(t *testing.T) {
+	c, err := New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := c.Compile(context.Background(), recordContract(), []byte(bombSource))
+	if err == nil {
+		t.Fatalf("the bomb did not fail the build under %d bytes: %s", c.DataLimit, summary(res))
+	}
+	if strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("the bomb ran until the timeout instead of hitting the limit: %v", err)
 	}
 }

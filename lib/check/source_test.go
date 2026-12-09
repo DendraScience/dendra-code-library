@@ -20,6 +20,7 @@ func TestSourceRefusals(t *testing.T) {
 		{"os", "package main\nimport \"os\"\nfunc evaluate() {}\n", `import "os" is not allowed`},
 		{"strings", "package main\nimport \"strings\"\nfunc evaluate() {}\n", `import "strings" is not allowed`},
 		{"directive", "package main\n//export evaluate\nfunc evaluate() {}\n", "compiler directives"},
+		{"build constraint", "// +build linux\n\npackage main\nfunc evaluate() {}\n", "compiler directives"},
 	}
 	for _, c := range cases {
 		d := CheckSource("evaluate.go", []byte(c.src))
