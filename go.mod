@@ -1,6 +1,6 @@
 module github.com/dendrascience/dendra-code-library
 
-go 1.27.4
+go 1.27.5
 
 require (
 	charm.land/fantasy v0.48.2

@@ -119,7 +119,7 @@ In a container, choose the number of slots so that every slot can reach its memo
 go get github.com/dendrascience/dendra-code-library
 ```
 
-The module needs Go 1.27.4 or newer. Build and test with `CGO_ENABLED=0`. `lib/host` and `lib/cases` depend on wazero, and the other product packages use only the standard library; `go test ./lib/...` checks this. Those tests do not need TinyGo, because the host tests load WASM modules that are checked into the repo.
+The module needs Go 1.27.5 or newer. Build and test with `CGO_ENABLED=0`. `lib/host` and `lib/cases` depend on wazero, and the other product packages use only the standard library; `go test ./lib/...` checks this. Those tests do not need TinyGo, because the host tests load WASM modules that are checked into the repo.
 
 ## Packages
 
