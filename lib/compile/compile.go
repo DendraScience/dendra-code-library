@@ -76,6 +76,23 @@ const SlotWait = 10 * time.Second
 // cannot return this error.
 var ErrBusy = errors.New("all compile slots are busy")
 
+// ErrTimeout means TinyGo's own time limit was reached. The code server
+// matches it with errors.Is and maps it to DeadlineExceeded. A deadline
+// already set on the request is a different error, and the server checks
+// that one separately.
+var ErrTimeout = errors.New("tinygo build timed out")
+
+// callLimits is the limit set for one Compile. Zero fields on Compiler
+// mean the package defaults. The values stay local so concurrent calls
+// never write the shared Compiler.
+type callLimits struct {
+	timeout   time.Duration
+	maxSource int
+	maxWASM   int
+	dataLimit uint64
+	slotWait  time.Duration
+}
+
 // Diagnostic is one problem, on a line of the author file. The rules live in
 // check so the browser and this compiler report the same ones.
 type Diagnostic = check.Diagnostic
@@ -92,7 +109,9 @@ type Result struct {
 func (r *Result) OK() bool { return len(r.Diagnostics) == 0 && r.WASM != nil }
 
 // Compiler runs TinyGo. It is safe for concurrent use. Zero values of the
-// limit fields mean the defaults above. Slots == 0 means unlimited.
+// limit fields mean the defaults above. Compile reads those fields and
+// does not write them: filling the defaults onto this struct would race
+// when two calls run at once. Slots == 0 means unlimited.
 type Compiler struct {
 	TinyGo   string // path to the tinygo binary
 	Version  string // `tinygo version` output, part of the cache key
@@ -137,39 +156,50 @@ func New(cacheDir string) (*Compiler, error) {
 	}, nil
 }
 
-func (c *Compiler) limits() {
-	if c.Timeout <= 0 {
-		c.Timeout = Timeout
+func (c *Compiler) limits() callLimits {
+	lim := callLimits{
+		timeout:   c.Timeout,
+		maxSource: c.MaxSource,
+		maxWASM:   c.MaxWASM,
+		dataLimit: c.DataLimit,
+		slotWait:  c.SlotWait,
 	}
-	if c.MaxSource <= 0 {
-		c.MaxSource = MaxSource
+	if lim.timeout <= 0 {
+		lim.timeout = Timeout
 	}
-	if c.MaxWASM <= 0 {
-		c.MaxWASM = MaxWASM
+	if lim.maxSource <= 0 {
+		lim.maxSource = MaxSource
 	}
-	if c.DataLimit == 0 {
-		c.DataLimit = DataLimit()
+	if lim.maxWASM <= 0 {
+		lim.maxWASM = MaxWASM
 	}
-	if c.SlotWait <= 0 {
-		c.SlotWait = SlotWait
+	if lim.dataLimit == 0 {
+		lim.dataLimit = DataLimit()
 	}
+	if lim.slotWait <= 0 {
+		lim.slotWait = SlotWait
+	}
+	// The slot channel is published once. sync.Once makes that write safe
+	// for the callers that share this Compiler.
 	c.slotOnce.Do(func() {
 		if c.Slots > 0 {
 			c.slots = make(chan struct{}, c.Slots)
 		}
 	})
+	return lim
 }
 
 // Compile builds one module. err is for problems with the build machinery,
-// including ErrBusy. Problems with the author's code, or with the module
-// TinyGo produced, are diagnostics and are not cached.
+// including ErrBusy and ErrTimeout. Problems with the author's code, a
+// data-limit failure, or the module TinyGo produced, are diagnostics and
+// are not cached.
 func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []byte) (*Result, error) {
-	c.limits()
+	lim := c.limits()
 	if err := con.Check(); err != nil {
 		return &Result{Diagnostics: []Diagnostic{{Message: err.Error()}}}, nil
 	}
-	if len(author) > c.MaxSource {
-		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the file is %d bytes; the limit is %d", len(author), c.MaxSource)}}}, nil
+	if len(author) > lim.maxSource {
+		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the file is %d bytes; the limit is %d", len(author), lim.maxSource)}}}, nil
 	}
 	authorName := prelude.AuthorFile(con.Profile())
 	if d := check.CheckSource(authorName, author); len(d) > 0 {
@@ -184,7 +214,7 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	if wasm, ok := c.cached(key); ok {
 		return &Result{WASM: wasm, Hash: hashOf(wasm), Cached: true}, nil
 	}
-	if err := c.acquire(ctx); err != nil {
+	if err := c.acquire(ctx, lim.slotWait); err != nil {
 		return nil, err
 	}
 	defer c.release()
@@ -207,7 +237,7 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
+	ctx, cancel := context.WithTimeout(ctx, lim.timeout)
 	defer cancel()
 	args := []string{"build", "-o", "module.wasm"}
 	for _, flag := range Flags {
@@ -217,17 +247,22 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 		args = append(args, flag)
 	}
 	args = append(args, ".")
-	cmd := c.command(ctx, args)
+	cmd := c.command(ctx, lim.dataLimit, args)
 	cmd.Dir = dir
 	cmd.Env = childEnv()
 	out, err := cmd.CombinedOutput()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return nil, fmt.Errorf("tinygo build timed out after %s", c.Timeout)
+		return nil, fmt.Errorf("%w after %s", ErrTimeout, lim.timeout)
 	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
 	if err != nil {
+		// A data-limit failure has no author line. It is a diagnostic, not
+		// a broken build, and it is not cached: a higher limit may compile it.
+		if d, ok := dataLimitDiagnostic(out, lim.dataLimit); ok {
+			return &Result{Diagnostics: []Diagnostic{d}}, nil
+		}
 		d := diagnostics(out, authorName, author)
 		if len(d) == 0 {
 			return nil, fmt.Errorf("tinygo build failed without a diagnostic: %v\n%s", err, out)
@@ -238,8 +273,8 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	if err != nil {
 		return nil, err
 	}
-	if len(wasm) > c.MaxWASM {
-		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the compiled module is %d bytes; the limit is %d", len(wasm), c.MaxWASM)}}}, nil
+	if len(wasm) > lim.maxWASM {
+		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the compiled module is %d bytes; the limit is %d", len(wasm), lim.maxWASM)}}}, nil
 	}
 	if d, ok := inspectModule(ctx, wasm, con.Profile()); ok {
 		return &Result{Diagnostics: []Diagnostic{d}}, nil
@@ -261,11 +296,11 @@ func childEnv() []string {
 	return env
 }
 
-func (c *Compiler) acquire(ctx context.Context) error {
+func (c *Compiler) acquire(ctx context.Context, slotWait time.Duration) error {
 	if c.slots == nil {
 		return nil
 	}
-	timer := time.NewTimer(c.SlotWait)
+	timer := time.NewTimer(slotWait)
 	defer timer.Stop()
 	select {
 	case c.slots <- struct{}{}:
@@ -434,10 +469,35 @@ func (c *Compiler) store(key string, wasm []byte) {
 	if c.CacheDir == "" {
 		return
 	}
-	tmp := filepath.Join(c.CacheDir, key+".tmp")
-	if os.WriteFile(tmp, wasm, 0o644) == nil {
-		_ = os.Rename(tmp, filepath.Join(c.CacheDir, key+".wasm"))
+	// Two compiles of the same input share a key. A fixed temp name would
+	// let them write one file at the same time.
+	f, err := os.CreateTemp(c.CacheDir, key+"-*.tmp")
+	if err != nil {
+		return
 	}
+	name := f.Name()
+	_, werr := f.Write(wasm)
+	cerr := f.Close()
+	if werr != nil || cerr != nil {
+		_ = os.Remove(name)
+		return
+	}
+	if err := os.Rename(name, filepath.Join(c.CacheDir, key+".wasm")); err != nil {
+		_ = os.Remove(name)
+	}
+}
+
+// dataLimitDiagnostic reports a compile the data limit stopped. TinyGo's
+// own text is a Go stack trace. That is not an author error, and it must
+// not be handed back as a server failure.
+func dataLimitDiagnostic(out []byte, limit uint64) (Diagnostic, bool) {
+	s := string(out)
+	if !strings.Contains(s, "runtime: out of memory") &&
+		!strings.Contains(s, "cannot allocate memory") &&
+		!strings.Contains(s, "pthread_create failed") {
+		return Diagnostic{}, false
+	}
+	return Diagnostic{Message: fmt.Sprintf("the function needs more memory to compile than the limit allows (%d MiB)", limit>>20)}, true
 }
 
 func hashOf(b []byte) string {

@@ -4,6 +4,7 @@ package compile
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,18 +77,34 @@ func evaluate(in Value, ctx Context) Value {
 `
 
 // The default limit stops a compile-time memory bomb in the TinyGo child,
-// before it exhausts the container. A diagnostic or a timeout would mean
-// something other than the limit stopped it.
+// before it exhausts the container. That comes back as a diagnostic naming
+// the limit, not as a server error, and it is not cached. A timeout would
+// mean the limit did not stop it.
 func TestDataLimitStopsABomb(t *testing.T) {
-	c, err := New("")
+	dir := t.TempDir()
+	c, err := New(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, err := c.Compile(context.Background(), recordContract(), []byte(bombSource))
-	if err == nil {
-		t.Fatalf("the bomb did not fail the build under %d bytes: %s", c.DataLimit, summary(res))
+	if err != nil {
+		t.Fatalf("the bomb returned an error instead of a diagnostic under %d bytes: %v", c.DataLimit, err)
 	}
-	if strings.Contains(err.Error(), "timed out") {
-		t.Fatalf("the bomb ran until the timeout instead of hitting the limit: %v", err)
+	if res == nil || res.OK() || res.Cached || len(res.WASM) != 0 {
+		t.Fatalf("the bomb returned a module: %s", summary(res))
+	}
+	want := fmt.Sprintf("the function needs more memory to compile than the limit allows (%d MiB)", c.DataLimit>>20)
+	if !strings.Contains(res.Summary(), want) {
+		t.Fatalf("diagnostic: %s", res.Summary())
+	}
+	if strings.Contains(res.Summary(), "timed out") {
+		t.Fatalf("the bomb ran until the timeout instead of hitting the limit: %s", res.Summary())
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("a data-limit failure was cached: %d files", len(entries))
 	}
 }

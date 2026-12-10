@@ -4,6 +4,7 @@ package compile
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -33,7 +34,7 @@ func TestTimeoutKillsChildren(t *testing.T) {
 
 	start := time.Now()
 	_, err = c.Compile(context.Background(), recordContract(), []byte(evalSource))
-	if err == nil || !strings.Contains(err.Error(), "timed out") {
+	if err == nil || !errors.Is(err, ErrTimeout) {
 		t.Fatalf("want a timeout, got %v", err)
 	}
 	if took := time.Since(start); took > 2*time.Second {

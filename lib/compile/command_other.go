@@ -9,7 +9,8 @@ import (
 
 // command starts TinyGo directly. RLIMIT_DATA is a Linux limit; macOS does
 // not enforce it, so this build does not pretend the limit was applied.
-func (c *Compiler) command(ctx context.Context, args []string) *exec.Cmd {
+// The data-limit argument is the value the Linux build passes to ulimit.
+func (c *Compiler) command(ctx context.Context, _ uint64, args []string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, c.TinyGo, args...)
 	killGroup(cmd)
 	return cmd

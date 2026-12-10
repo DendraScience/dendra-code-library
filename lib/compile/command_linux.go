@@ -19,10 +19,12 @@ import (
 const ignoreRlimitData = "/sys/module/kernel/parameters/ignore_rlimit_data"
 
 // command starts TinyGo under ulimit -d so RLIMIT_DATA applies before exec.
-// ulimit's unit is KiB. Go's os/exec has no field that sets an rlimit in
-// the child, and a limit set in this process would bound the server too.
-func (c *Compiler) command(ctx context.Context, args []string) *exec.Cmd {
-	kb := c.DataLimit / 1024
+// ulimit's unit is KiB. dataLimit is this call's limit: Compiler.DataLimit
+// stays zero when the caller left the default unset. Go's os/exec has no
+// field that sets an rlimit in the child, and a limit set in this process
+// would bound the server too.
+func (c *Compiler) command(ctx context.Context, dataLimit uint64, args []string) *exec.Cmd {
+	kb := dataLimit / 1024
 	if kb < 1 {
 		kb = 1
 	}

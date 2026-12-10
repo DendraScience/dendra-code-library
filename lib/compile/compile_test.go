@@ -1,10 +1,17 @@
 package compile
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,7 +42,7 @@ func TestCompiledModulePinsMemory(t *testing.T) {
 	}
 
 	// The slot is held. A repeat is a cache hit and does not wait for it.
-	if err := c.acquire(context.Background()); err != nil {
+	if err := c.acquire(context.Background(), c.SlotWait); err != nil {
 		t.Fatal(err)
 	}
 	defer c.release()
@@ -106,6 +113,123 @@ func TestSlotWait(t *testing.T) {
 		t.Fatalf("second compile: %v", err)
 	}
 	<-done
+}
+
+// A Compiler built without New leaves the limit fields at zero. Compile
+// fills those defaults per call. Writing them onto the shared Compiler
+// races, which go test -race reports.
+func TestConcurrentDefaultLimits(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "tinygo")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := &Compiler{TinyGo: script, Version: "race"}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = c.Compile(context.Background(), recordContract(), []byte(evalSource))
+		}()
+	}
+	wg.Wait()
+}
+
+// The embedded target is TinyGo's wasm-unknown target plus the memory pin.
+// A TinyGo upgrade that changes the upstream file fails here. Re-copy the
+// file and add the flag back. Do not loosen the comparison.
+func TestWasmTargetMatchesTinyGo(t *testing.T) {
+	bin, err := exec.LookPath("tinygo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(bin, "env", "TINYGOROOT").Output()
+	if err != nil {
+		t.Fatalf("tinygo env TINYGOROOT: %v", err)
+	}
+	root := strings.TrimSpace(string(out))
+	upstream, err := os.ReadFile(filepath.Join(root, "targets", "wasm-unknown.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(upstream, &got); err != nil {
+		t.Fatal(err)
+	}
+	pages := uint64(abi.MaxMemoryPages) * 65536
+	flag := fmt.Sprintf("--max-memory=%d", pages)
+	flags, ok := got["ldflags"].([]any)
+	if !ok {
+		t.Fatal("upstream target has no ldflags")
+	}
+	got["ldflags"] = append(flags, flag)
+
+	var want map[string]any
+	if err := json.Unmarshal(wasmTarget, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("embedded target drifted from %s plus %s", filepath.Join(root, "targets", "wasm-unknown.json"), flag)
+	}
+	found := false
+	embedded, ok := want["ldflags"].([]any)
+	if !ok {
+		t.Fatal("embedded target has no ldflags")
+	}
+	for _, f := range embedded {
+		s, _ := f.(string)
+		if !strings.HasPrefix(s, "--max-memory=") {
+			continue
+		}
+		n, err := strconv.ParseUint(strings.TrimPrefix(s, "--max-memory="), 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n != pages {
+			t.Fatalf("--max-memory=%d; abi.MaxMemoryPages is %d pages (%d bytes)", n, abi.MaxMemoryPages, pages)
+		}
+		found = true
+	}
+	if !found {
+		t.Fatal("embedded target has no --max-memory flag")
+	}
+}
+
+// Two stores of one key used to share <key>.tmp. Each store gets its own
+// temp file, and the cache dir ends with one wasm and no temp.
+func TestStoreCollision(t *testing.T) {
+	dir := t.TempDir()
+	c := &Compiler{CacheDir: dir}
+	key := "abc123"
+	wasm := []byte("wasm-bytes")
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.store(key, wasm)
+		}()
+	}
+	wg.Wait()
+	got, err := os.ReadFile(filepath.Join(dir, key+".wasm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, wasm) {
+		t.Fatalf("cached %q", got)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		names := make([]string, len(entries))
+		for i, e := range entries {
+			names[i] = e.Name()
+		}
+		t.Fatalf("cache entries: %s", strings.Join(names, ", "))
+	}
 }
 
 func TestInspectModule(t *testing.T) {
