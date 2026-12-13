@@ -36,8 +36,14 @@ type Options struct {
 }
 
 // New starts a runtime and defines env.log, the one import a module may use.
+// A cancelled context stops a guest, including a tight loop. Linear memory
+// cannot grow past abi.MaxMemoryPages. Load also refuses a module that
+// declares a higher maximum; wazero would otherwise clamp it.
 func New(ctx context.Context, opt Options) (*Host, error) {
-	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithCloseOnContextDone(false))
+	cfg := wazero.NewRuntimeConfig().
+		WithCloseOnContextDone(true).
+		WithMemoryLimitPages(abi.MaxMemoryPages)
+	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
 	_, err := rt.NewHostModuleBuilder("env").
 		NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(hostLog), []api.ValueType{api.ValueTypeI32, api.ValueTypeI32}, nil).
@@ -91,9 +97,13 @@ var i32Params = map[string]int{"dendra_rule": 1}
 
 // Load compiles wasm and checks it against the contract: only env.log may be
 // imported, the profile's exports must be present with the right shapes, and
-// the module must report ABI version 1 and the contract's profile.
+// the module must report ABI version 1 and the contract's profile. Every
+// exported memory must declare a maximum no higher than abi.MaxMemoryPages.
 func (h *Host) Load(ctx context.Context, wasm []byte, c contract.Contract) (*Module, error) {
 	if err := c.Check(); err != nil {
+		return nil, err
+	}
+	if err := checkMemoryMaximum(ctx, wasm); err != nil {
 		return nil, err
 	}
 	compiled, err := h.rt.CompileModule(ctx, wasm)
@@ -106,6 +116,36 @@ func (h *Host) Load(ctx context.Context, wasm []byte, c contract.Contract) (*Mod
 		return nil, err
 	}
 	return m, nil
+}
+
+// checkMemoryMaximum reads the maximum the binary declares. The host runtime
+// caps memory at abi.MaxMemoryPages, and wazero then rewrites a higher
+// declaration down to that cap, so this compile uses the default limit.
+// A missing maximum or one above the cap is refused. The compiled module
+// is thrown away; Load compiles again on the host runtime.
+func checkMemoryMaximum(ctx context.Context, wasm []byte) error {
+	rt := wazero.NewRuntime(ctx)
+	defer func() { _ = rt.Close(ctx) }()
+	compiled, err := rt.CompileModule(ctx, wasm)
+	if err != nil {
+		return fmt.Errorf("not a valid module: %w", err)
+	}
+	defer func() { _ = compiled.Close(ctx) }()
+
+	mems := compiled.ExportedMemories()
+	if len(mems) == 0 {
+		return errors.New("the module exports no memory, so it has no maximum")
+	}
+	for name, mem := range mems {
+		max, limited := mem.Max()
+		if !limited {
+			return fmt.Errorf("exported memory %s has no maximum", name)
+		}
+		if max > abi.MaxMemoryPages {
+			return fmt.Errorf("exported memory %s allows %d pages; the limit is %d", name, max, abi.MaxMemoryPages)
+		}
+	}
+	return nil
 }
 
 func (m *Module) check(ctx context.Context) error {
@@ -276,6 +316,9 @@ func (in *Instance) call(name string, params ...uint64) (uint32, error) {
 	}
 	copy(in.stack[:], params)
 	if err := fn.CallWithStack(in.ctx, in.stack[:]); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return 0, err
+		}
 		return 0, in.trap(err)
 	}
 	return uint32(in.stack[0]), nil

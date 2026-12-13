@@ -132,6 +132,7 @@ const (
 
 	// MaxMemoryPages is the largest linear memory a guest may declare:
 	// 256 pages, which is 16 MiB. The compiler pins it at link time. The
-	// host applies the same limit when it instantiates a module, in stage 6a.
+	// host applies the same limit when it creates its runtime, and refuses
+	// a module that declares a higher maximum.
 	MaxMemoryPages = 256
 )
