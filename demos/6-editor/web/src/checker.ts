@@ -28,8 +28,8 @@ export class Checker {
 
   // setPrelude installs the prelude the server rendered. The checker does
   // not render one, and it does not return the author guide.
-  async setPrelude(authorFile: string, prelude: string): Promise<{ error?: string }> {
-    return (await this.send<{ error?: string }>('prelude', { authorFile, prelude })).result
+  async setPrelude(authorFile: string, prelude: string, profile: string): Promise<{ error?: string }> {
+    return (await this.send<{ error?: string }>('prelude', { authorFile, prelude, profile })).result
   }
 
   check(source: string): Promise<{ result: Diagnostic[]; ms: number }> {

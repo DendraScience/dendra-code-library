@@ -45,9 +45,14 @@ type Member struct {
 // checked against it.
 type Checker struct {
 	AuthorName string
-	prelude    []byte
-	math       *types.Package
-	mathFset   *token.FileSet
+	// Profile is the function's profile, such as record_evaluate. Empty
+	// applies the rules every profile shares. record_evaluate also refuses
+	// loops and work that grows with the data, which is what lets that
+	// profile run without cancellation.
+	Profile  string
+	prelude  []byte
+	math     *types.Package
+	mathFset *token.FileSet
 }
 
 // New checks files named authorName against prelude. prelude is the source
@@ -67,6 +72,8 @@ type checked struct {
 	prelude *ast.File
 	info    *types.Info
 	pkg     *types.Package
+	parse   []Diag
+	rules   []Diag
 	diags   []Diag
 }
 
@@ -85,17 +92,19 @@ func (k *Checker) run(src []byte) checked {
 		// its place, so only the first is shown.
 		if errors.As(perr, &list) && len(list) > 0 {
 			e := list[0]
-			c.diags = append(c.diags, Diag{Line: e.Pos.Line, Column: e.Pos.Column, Message: e.Msg})
+			c.parse = append(c.parse, Diag{Line: e.Pos.Line, Column: e.Pos.Column, Message: e.Msg})
 		} else {
-			c.diags = append(c.diags, Diag{Message: perr.Error()})
+			c.parse = append(c.parse, Diag{Message: perr.Error()})
 		}
+		c.diags = append(c.diags, c.parse...)
 	}
 	if c.author == nil {
 		return c
 	}
 	c.prelude, _ = parser.ParseFile(c.fset, "prelude.go", k.prelude, parser.ParseComments)
 	if perr == nil {
-		c.diags = append(c.diags, CheckSource(k.AuthorName, src)...)
+		c.rules = CheckSource(k.Profile, k.AuthorName, src)
+		c.diags = append(c.diags, c.rules...)
 	}
 	seen := map[string]bool{}
 	conf := types.Config{
@@ -128,12 +137,46 @@ func (k *Checker) run(src []byte) checked {
 		},
 	}
 	c.pkg, _ = conf.Check("main", c.fset, []*ast.File{c.prelude, c.author}, c.info)
+	if perr == nil && k.Profile == ProfileRecord {
+		for _, extra := range recordTyped(k.AuthorName, c) {
+			if hasDiag(c.rules, extra) {
+				continue
+			}
+			c.rules = append(c.rules, extra)
+			c.diags = append(c.diags, extra)
+		}
+	}
 	return c
 }
 
-// Check returns the author file's problems, in author terms.
+func hasDiag(list []Diag, d Diag) bool {
+	for _, have := range list {
+		if have.String() == d.String() {
+			return true
+		}
+	}
+	return false
+}
+
+// Check returns the author file's problems, in author terms: the source
+// rules and the type checker's own errors.
 func (k *Checker) Check(src []byte) []Diag {
-	d := k.run(src).diags
+	return sortedDiags(k.run(src).diags)
+}
+
+// Rules returns the source-rule problems and nothing else. A type error
+// stays with the compiler, which reports it on the author's line. A file
+// that does not parse returns that parse error, so the compiler does not
+// have to.
+func (k *Checker) Rules(src []byte) []Diag {
+	c := k.run(src)
+	if len(c.rules) > 0 {
+		return sortedDiags(c.rules)
+	}
+	return sortedDiags(c.parse)
+}
+
+func sortedDiags(d []Diag) []Diag {
 	sort.SliceStable(d, func(i, j int) bool { return d[i].Line < d[j].Line })
 	return d
 }

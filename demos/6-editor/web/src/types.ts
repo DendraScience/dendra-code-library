@@ -67,11 +67,12 @@ export interface GuideSection {
   Entries: { Name: string; Help: string }[]
 }
 
-// What POST /api/prelude returns. The checker is given author_file and
-// prelude; the page shows guide itself.
+// What POST /api/prelude returns. The checker is given author_file,
+// prelude, and profile; the page shows guide itself.
 export interface PreludeResponse {
   author_file?: string
   prelude?: string
+  profile?: string
   guide?: GuideSection[]
   error?: string
 }

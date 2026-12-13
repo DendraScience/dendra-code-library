@@ -564,7 +564,7 @@ async function contractChanged(next: Contract, redrawForm: boolean) {
   contract = next
   if (redrawForm) showContract()
   const res = await fetchPrelude(contract)
-  if (res.error || !res.author_file || !res.prelude) {
+  if (res.error || !res.author_file || !res.prelude || !res.profile) {
     contractOK = false
     $('contract-error').textContent = `The contract can't be used yet: ${res.error || 'the server did not return a prelude'}`
     lamp('check', 'fail', 'fix the contract first')
@@ -572,7 +572,7 @@ async function contractChanged(next: Contract, redrawForm: boolean) {
   }
   contractOK = true
   $('contract-error').textContent = ''
-  const set = await checker.setPrelude(res.author_file, res.prelude)
+  const set = await checker.setPrelude(res.author_file, res.prelude, res.profile)
   if (set.error) {
     contractOK = false
     $('contract-error').textContent = `The contract can't be used yet: ${set.error}`

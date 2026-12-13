@@ -15,7 +15,11 @@ func evaluate(in Value, ctx Context) Value {
 		if in.String() == "OVR" {
 			return Double(100) // saturated: report the top of the range
 		}
-		log("status code " + in.String() + "; the reading failed")
+		// A record function cannot concatenate strings. The three lines say
+		// the same thing a single joined message would.
+		log("status code")
+		log(in.String())
+		log("the reading failed")
 	}
 	return Invalid()
 }

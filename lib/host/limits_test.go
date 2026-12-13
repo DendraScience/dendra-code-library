@@ -21,12 +21,15 @@ func TestContextCancelStopsLoop(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = h.Close(context.Background()) })
 
-	compiled, err := h.rt.CompileModule(ctx, loopModule())
+	// otherRT closes a guest when the context is cancelled. recordRT does
+	// not: a record function is not allowed to loop, and this test must
+	// not start an infinite loop on that runtime.
+	compiled, err := h.otherRT.CompileModule(ctx, loopModule())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = compiled.Close(ctx) })
-	mod, err := h.rt.InstantiateModule(ctx, compiled, wazero.NewModuleConfig().WithName("loop"))
+	mod, err := h.otherRT.InstantiateModule(ctx, compiled, wazero.NewModuleConfig().WithName("loop"))
 	if err != nil {
 		t.Fatal(err)
 	}

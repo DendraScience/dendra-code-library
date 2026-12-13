@@ -19,12 +19,18 @@ import (
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
-// Host owns one wazero runtime. Load many modules into it.
+// Host owns two wazero runtimes. Load many modules into them. A
+// record_evaluate module is compiled into recordRT, which does not watch
+// the context: that profile's source check makes every call bounded, and
+// the watchdog would otherwise cost a goroutine per call. Every other
+// profile is compiled into otherRT, which closes the guest when the
+// context is cancelled, so a loop still stops.
 type Host struct {
-	rt     wazero.Runtime
-	seq    atomic.Int64
-	canon  func(string) (string, error)
-	closed atomic.Bool
+	recordRT wazero.Runtime
+	otherRT  wazero.Runtime
+	seq      atomic.Int64
+	canon    func(string) (string, error)
+	closed   atomic.Bool
 }
 
 // Options configures a Host.
@@ -35,13 +41,29 @@ type Options struct {
 	CanonicalUnit func(string) (string, error)
 }
 
-// New starts a runtime and defines env.log, the one import a module may use.
-// A cancelled context stops a guest, including a tight loop. Linear memory
-// cannot grow past abi.MaxMemoryPages. Load also refuses a module that
-// declares a higher maximum; wazero would otherwise clamp it.
+// New starts both runtimes and defines env.log, the one import a module may
+// use, on each. Linear memory cannot grow past abi.MaxMemoryPages on
+// either. Load also refuses a module that declares a higher maximum;
+// wazero would otherwise clamp it. A caller cannot choose a runtime:
+// Load uses the contract's profile.
 func New(ctx context.Context, opt Options) (*Host, error) {
+	recordRT, err := newRuntime(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	otherRT, err := newRuntime(ctx, true)
+	if err != nil {
+		_ = recordRT.Close(ctx)
+		return nil, err
+	}
+	return &Host{recordRT: recordRT, otherRT: otherRT, canon: opt.CanonicalUnit}, nil
+}
+
+// newRuntime starts one runtime. closeOnDone is false only for
+// record_evaluate, whose calls are bounded by the source check.
+func newRuntime(ctx context.Context, closeOnDone bool) (wazero.Runtime, error) {
 	cfg := wazero.NewRuntimeConfig().
-		WithCloseOnContextDone(true).
+		WithCloseOnContextDone(closeOnDone).
 		WithMemoryLimitPages(abi.MaxMemoryPages)
 	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
 	_, err := rt.NewHostModuleBuilder("env").
@@ -53,13 +75,25 @@ func New(ctx context.Context, opt Options) (*Host, error) {
 		_ = rt.Close(ctx)
 		return nil, err
 	}
-	return &Host{rt: rt, canon: opt.CanonicalUnit}, nil
+	return rt, nil
 }
 
-// Close frees the runtime and every module in it.
+// Close frees both runtimes and every module in them.
 func (h *Host) Close(ctx context.Context) error {
 	h.closed.Store(true)
-	return h.rt.Close(ctx)
+	err1 := h.recordRT.Close(ctx)
+	err2 := h.otherRT.Close(ctx)
+	return errors.Join(err1, err2)
+}
+
+// runtimeFor is the runtime a profile is compiled into. record_evaluate is
+// the only profile whose source check guarantees a bounded call, so it is
+// the only one that runs without cancellation.
+func (h *Host) runtimeFor(p abi.Profile) wazero.Runtime {
+	if p == abi.ProfileRecordEvaluate {
+		return h.recordRT
+	}
+	return h.otherRT
 }
 
 // Module is compiled WASM that passed the import and export checks for its
@@ -67,6 +101,7 @@ func (h *Host) Close(ctx context.Context) error {
 // NewFunction, NewTransform, or harness.Load.
 type Module struct {
 	h        *Host
+	rt       wazero.Runtime
 	compiled wazero.CompiledModule
 	Contract contract.Contract
 }
@@ -106,11 +141,12 @@ func (h *Host) Load(ctx context.Context, wasm []byte, c contract.Contract) (*Mod
 	if err := checkMemoryMaximum(ctx, wasm); err != nil {
 		return nil, err
 	}
-	compiled, err := h.rt.CompileModule(ctx, wasm)
+	rt := h.runtimeFor(c.Profile())
+	compiled, err := rt.CompileModule(ctx, wasm)
 	if err != nil {
 		return nil, fmt.Errorf("not a valid module: %w", err)
 	}
-	m := &Module{h: h, compiled: compiled, Contract: c}
+	m := &Module{h: h, rt: rt, compiled: compiled, Contract: c}
 	if err := m.check(ctx); err != nil {
 		_ = compiled.Close(ctx)
 		return nil, err
@@ -280,7 +316,7 @@ func (m *Module) instantiate(ctx context.Context, logs LogFunc) (*Instance, erro
 	if _, ok := m.compiled.ExportedFunctions()["_initialize"]; ok {
 		start = []string{"_initialize"}
 	}
-	mod, err := m.h.rt.InstantiateModule(ictx, m.compiled, wazero.NewModuleConfig().WithName(name).WithStartFunctions(start...))
+	mod, err := m.rt.InstantiateModule(ictx, m.compiled, wazero.NewModuleConfig().WithName(name).WithStartFunctions(start...))
 	if err != nil {
 		return nil, fmt.Errorf("instantiate: %w", err)
 	}

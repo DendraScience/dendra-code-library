@@ -127,6 +127,7 @@ func (s *server) library(w http.ResponseWriter, _ *http.Request) {
 type preludeResponse struct {
 	AuthorFile string            `json:"author_file,omitempty"`
 	Prelude    string            `json:"prelude,omitempty"`
+	Profile    string            `json:"profile,omitempty"`
 	Guide      []prelude.Section `json:"guide,omitempty"`
 	Error      string            `json:"error,omitempty"`
 }
@@ -145,6 +146,7 @@ func (s *server) prelude(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, preludeResponse{
 		AuthorFile: prelude.AuthorFile(c.Profile()),
 		Prelude:    string(pre),
+		Profile:    c.Profile().String(),
 		Guide:      prelude.Guide(c),
 	})
 }

@@ -202,12 +202,17 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 		return &Result{Diagnostics: []Diagnostic{{Message: fmt.Sprintf("the file is %d bytes; the limit is %d", len(author), lim.maxSource)}}}, nil
 	}
 	authorName := prelude.AuthorFile(con.Profile())
-	if d := check.CheckSource(authorName, author); len(d) > 0 {
-		return &Result{Diagnostics: d}, nil
-	}
 	pre, err := prelude.Render(con)
 	if err != nil {
 		return nil, err
+	}
+	// Rules are the source check, including the record-only rules once the
+	// profile is known. A type error is left for TinyGo, which reports it
+	// on the author's line.
+	k := check.New(authorName, pre)
+	k.Profile = con.Profile().String()
+	if d := k.Rules(author); len(d) > 0 {
+		return &Result{Diagnostics: d}, nil
 	}
 
 	key := c.cacheKey(con.Profile(), pre, author)
@@ -404,8 +409,11 @@ func (c *Compiler) CompileDir(ctx context.Context, dir string) (contract.Contrac
 }
 
 // CheckSource enforces the author rules. It is the same function the browser
-// checker runs.
-func CheckSource(name string, src []byte) []Diagnostic { return check.CheckSource(name, src) }
+// checker runs. profile selects the record-only rules; pass the contract
+// profile's name, or "" for the rules every profile shares.
+func CheckSource(profile, name string, src []byte) []Diagnostic {
+	return check.CheckSource(profile, name, src)
+}
 
 // PreludeProblem restates a problem reported inside the prelude in terms of
 // the author's file, usually the entry point's name or signature.

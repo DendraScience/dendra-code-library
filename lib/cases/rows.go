@@ -50,6 +50,11 @@ func RunRows(ctx context.Context, m *host.Module, cs []RowCase) (Report, error) 
 	defer tr.Close()
 	var rep Report
 	for _, c := range cs {
+		// The deadline is checked before each call. A transform may also
+		// be stopped mid-call, because that profile keeps cancellation on.
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
 		logs = nil
 		res := Result{Name: c.Name}
 		res.Pass, res.Detail = runRow(tr, c)

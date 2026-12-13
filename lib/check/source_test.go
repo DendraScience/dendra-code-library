@@ -23,7 +23,7 @@ func TestSourceRefusals(t *testing.T) {
 		{"build constraint", "// +build linux\n\npackage main\nfunc evaluate() {}\n", "compiler directives"},
 	}
 	for _, c := range cases {
-		d := CheckSource("evaluate.go", []byte(c.src))
+		d := CheckSource("", "evaluate.go", []byte(c.src))
 		if !hasMessage(d, c.want) {
 			t.Errorf("%s: got %+v", c.name, d)
 		}
@@ -32,7 +32,7 @@ func TestSourceRefusals(t *testing.T) {
 
 func TestSourceAllowsMath(t *testing.T) {
 	src := "package main\nimport \"math\"\nfunc evaluate() { _ = math.Abs(1) }\n"
-	if d := CheckSource("evaluate.go", []byte(src)); len(d) != 0 {
+	if d := CheckSource("", "evaluate.go", []byte(src)); len(d) != 0 {
 		t.Fatalf("%+v", d)
 	}
 }

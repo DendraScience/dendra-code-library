@@ -18,8 +18,15 @@ import (
 	"github.com/tetratelabs/wazero"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
+	"github.com/dendrascience/dendra-code-library/lib/check"
 	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
+
+func TestRecordProfileName(t *testing.T) {
+	if abi.ProfileRecordEvaluate.String() != check.ProfileRecord {
+		t.Fatalf("abi profile is %q; the checker uses %q", abi.ProfileRecordEvaluate, check.ProfileRecord)
+	}
+}
 
 const evalSource = "package main\n\nfunc evaluate(in Value, ctx Context) Value {\n\treturn in\n}\n"
 

@@ -37,7 +37,7 @@ func main() {
 	}
 	fmt.Println(c.Version)
 	ctx := context.Background()
-	for _, name := range []string{"record_evaluate", "payload_transform", "delta_range"} {
+	for _, name := range []string{"record_evaluate", "payload_transform", "delta_range", "payload_loop"} {
 		if err := rebuild(ctx, c, dir, name); err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
 			os.Exit(1)

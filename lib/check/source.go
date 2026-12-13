@@ -27,12 +27,22 @@ func (d Diagnostic) String() string {
 	return fmt.Sprintf("line %d: %s", d.Line, d.Message)
 }
 
+// ProfileRecord is the record_evaluate profile. It matches abi.Profile's
+// String for that profile; lib/check does not import abi, and lib/compile
+// checks the two strings still agree. Only this profile gets the loop-free
+// rules. Every other profile keeps the rules below and may still loop.
+const ProfileRecord = "record_evaluate"
+
 // CheckSource enforces the author rules before anything is compiled. The
 // file must be package main, may import only math, and may not start a
 // goroutine, use a channel or select, or define init. Compiler directives
-// and cgo are refused. The caller passes one author file; keeping the build
-// to that one file is the compiler's job.
-func CheckSource(name string, src []byte) []Diagnostic { return checkSource(name, src) }
+// and cgo are refused. profile is ProfileRecord or empty (or another
+// profile's name): the loop-free rules run only for ProfileRecord. The
+// caller passes one author file; keeping the build to that one file is
+// the compiler's job.
+func CheckSource(profile, name string, src []byte) []Diagnostic {
+	return checkSource(profile, name, src)
+}
 
 // Imports that are refused by name. Anything else except math gets the
 // generic message. Each named package is one a function must never reach,
@@ -56,7 +66,7 @@ const (
 	msgDirective = "compiler directives such as //export are not allowed; the prelude owns the exports"
 )
 
-func checkSource(name string, src []byte) []Diagnostic {
+func checkSource(profile, name string, src []byte) []Diagnostic {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, name, src, parser.ParseComments)
 	if err != nil {
@@ -114,6 +124,9 @@ func checkSource(name string, src []byte) []Diagnostic {
 			if n.Op == token.ARROW {
 				d = append(d, Diagnostic{Line: line(n.Pos()), Message: msgChannel})
 			}
+		}
+		if profile == ProfileRecord {
+			d = append(d, recordSyntax(n, line)...)
 		}
 		return true
 	})

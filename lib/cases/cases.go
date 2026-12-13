@@ -194,6 +194,11 @@ func Run(ctx context.Context, m *host.Module, cs []Case) (Report, error) {
 	defer fn.Close()
 	var rep Report
 	for _, c := range cs {
+		// A record call cannot be stopped once it has started. The
+		// deadline is checked here, before the next call.
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
 		logs = nil
 		res := runOne(fn, c)
 		res.Logs = logs

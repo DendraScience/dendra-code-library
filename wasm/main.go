@@ -4,7 +4,7 @@
 // with four functions. check and members return JSON; hover returns text;
 // setPrelude returns JSON:
 //
-//	setPrelude(authorFile, prelude) → {} or {"error": "..."}
+//	setPrelude(authorFile, prelude, profile) → {} or {"error": "..."}
 //	check(source)                   → [diagnostic, ...]
 //	members(source, byteOffset)     → [member, ...]
 //	hover(source, byteOffset)       → "text"
@@ -31,14 +31,15 @@ func jsonOf(v any) string {
 func main() {
 	api := map[string]any{
 		"setPrelude": js.FuncOf(func(_ js.Value, args []js.Value) any {
-			if len(args) < 2 {
-				return jsonOf(map[string]string{"error": "setPrelude needs the author file name and the prelude"})
+			if len(args) < 3 {
+				return jsonOf(map[string]string{"error": "setPrelude needs the author file name, the prelude, and the profile"})
 			}
-			name, pre := args[0].String(), args[1].String()
-			if name == "" || pre == "" {
-				return jsonOf(map[string]string{"error": "setPrelude needs the author file name and the prelude"})
+			name, pre, profile := args[0].String(), args[1].String(), args[2].String()
+			if name == "" || pre == "" || profile == "" {
+				return jsonOf(map[string]string{"error": "setPrelude needs the author file name, the prelude, and the profile"})
 			}
 			checker = check.New(name, []byte(pre))
+			checker.Profile = profile
 			return jsonOf(map[string]any{})
 		}),
 		"check": js.FuncOf(func(_ js.Value, args []js.Value) any {

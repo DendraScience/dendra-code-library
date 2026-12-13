@@ -103,7 +103,9 @@ case FieldTypeString:
 	if in.String() == "OVR" {
 		return Double(100)
 	}
-	log("status code " + in.String() + "; the reading failed")
+	log("status code")
+	log(in.String())
+	log("the reading failed")
 }
 return Invalid()
 ```

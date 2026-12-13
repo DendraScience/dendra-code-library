@@ -5,7 +5,7 @@
 declare const self: DedicatedWorkerGlobalScope & {
   Go: new () => { importObject: WebAssembly.Imports; run(i: WebAssembly.Instance): Promise<void> }
   dendra: {
-    setPrelude(authorFile: string, prelude: string): string
+    setPrelude(authorFile: string, prelude: string, profile: string): string
     check(source: string): string
     members(source: string, offset: number): string
     hover(source: string, offset: number): string
@@ -13,7 +13,7 @@ declare const self: DedicatedWorkerGlobalScope & {
 }
 
 export type Request =
-  | { id: number; op: 'prelude'; authorFile: string; prelude: string }
+  | { id: number; op: 'prelude'; authorFile: string; prelude: string; profile: string }
   | { id: number; op: 'check'; source: string }
   | { id: number; op: 'members'; source: string; offset: number }
   | { id: number; op: 'hover'; source: string; offset: number }
@@ -41,7 +41,7 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     let result: unknown
     switch (req.op) {
       case 'prelude':
-        result = JSON.parse(self.dendra.setPrelude(req.authorFile, req.prelude))
+        result = JSON.parse(self.dendra.setPrelude(req.authorFile, req.prelude, req.profile))
         break
       case 'check':
         result = JSON.parse(self.dendra.check(req.source)) ?? []

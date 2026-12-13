@@ -30,6 +30,7 @@ func load(t testing.TB, name string) (*Checker, []byte) {
 		t.Fatal(err)
 	}
 	k := New(prelude.AuthorFile(c.Profile()), pre)
+	k.Profile = c.Type
 	src, err := os.ReadFile(filepath.Join(gallery, name, "evaluate.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +126,7 @@ func TestDeltaRangeTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	k := New("evaluate.go", pre)
+	k.Profile = ProfileRecord
 	src := []byte(`package main
 
 func evaluate(in Value, ctx Context) Value {
