@@ -1,6 +1,7 @@
 package check
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -119,5 +120,51 @@ func TestOtherProfileKeepsLoops(t *testing.T) {
 	k.Profile = "payload_transform"
 	if d := k.Check(src); hasMessage(d, "for is not allowed") {
 		t.Fatalf("checker: %+v", d)
+	}
+}
+
+func TestRecordCallBackThroughPrelude(t *testing.T) {
+	src := []byte("package main\nvar depth int\nfunc evaluate(in Value, ctx Context) Value {\n\tif depth < 40 {\n\t\tdepth++\n\t\texportEvaluate()\n\t\texportEvaluate()\n\t\tdepth--\n\t}\n\treturn in\n}\n")
+	k := recordChecker(t)
+	d := k.Rules(src)
+	if !hasMessage(d, "calls back into evaluate") {
+		t.Fatalf("got %+v", d)
+	}
+	if d[0].Line != 6 {
+		t.Fatalf("reported on line %d, want the author's call on line 6", d[0].Line)
+	}
+}
+
+func TestRecordFanOutIsBounded(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("package main\nfunc h0(x float64) float64 {\n\treturn x + 1\n}\n")
+	for i := 1; i <= 40; i++ {
+		fmt.Fprintf(&b, "func h%d(x float64) float64 {\n\treturn h%d(x) + h%d(x)\n}\n", i, i-1, i-1)
+	}
+	b.WriteString("func evaluate(in Value, ctx Context) Value {\n\treturn Double(h40(in.Double()))\n}\n")
+	k := recordChecker(t)
+	if d := k.Rules([]byte(b.String())); !hasMessage(d, "steps per value") {
+		t.Fatalf("got %+v", d)
+	}
+}
+
+func TestRecordGenericRecursion(t *testing.T) {
+	src := []byte("package main\nfunc g[T float64](x T) T {\n\treturn g(x)\n}\nfunc evaluate(in Value, ctx Context) Value {\n\treturn Double(g(in.Double()))\n}\n")
+	k := recordChecker(t)
+	if d := k.Rules(src); !hasMessage(d, "calls itself") {
+		t.Fatalf("got %+v", d)
+	}
+}
+
+// The densest straight-line file the source cap allows (compile.MaxSource,
+// 64 KiB) is about one AST node per byte. It must stay under the step
+// limit, so only fan-out through helpers reaches it.
+func TestRecordLargestStraightLinePasses(t *testing.T) {
+	head := "package main\nfunc evaluate(in Value, ctx Context) Value {\n\tb := in.Null()\n\tb = "
+	tail := "b\n\tif b {\n\t\treturn Null()\n\t}\n\treturn in\n}\n"
+	src := head + strings.Repeat("!", 64<<10-len(head)-len(tail)) + tail
+	k := recordChecker(t)
+	if d := k.Rules([]byte(src)); len(d) != 0 {
+		t.Fatalf("%+v", d)
 	}
 }

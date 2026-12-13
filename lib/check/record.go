@@ -93,7 +93,8 @@ func callName(fun ast.Expr) string {
 
 // recordTyped reports the record rules that need types: string
 // concatenation, functions used as values, interfaces, array lengths that
-// are not an integer literal, and a cycle among the author's functions.
+// are not an integer literal, a cycle through the author's functions, and a
+// call tree too large to bound.
 // The prelude is not judged. Syntactic rules already ran.
 func recordTyped(authorName string, c checked) []Diagnostic {
 	if c.author == nil || c.info == nil {
@@ -201,7 +202,7 @@ func recordTyped(authorName string, c checked) []Diagnostic {
 		return true
 	})
 
-	d = append(d, recordCycles(c, inAuthor)...)
+	d = append(d, recordCalls(c, inAuthor)...)
 	return d
 }
 
@@ -244,43 +245,73 @@ func arrayProduct(t types.Type) (int64, bool) {
 	}
 }
 
+// maxRecordSteps bounds the work in one record call, counted as AST nodes
+// in evaluate plus, for every call site, the nodes of the function it calls
+// (recursively). A loop-free call graph can still fan out: forty helpers
+// that each call the next one twice run 2^40 calls. The prelude's functions
+// are in the graph, so a call back into evaluate through an export is a
+// cycle. The limit is several times the largest straight-line file the
+// source cap allows, so only fan-out reaches it.
+const maxRecordSteps = 200_000
+
 type callEdge struct {
 	callee *types.Func
 	pos    token.Pos
 }
 
-func recordCycles(c checked, inAuthor func(token.Pos) bool) []Diagnostic {
+// recordCalls refuses a cycle among the author's and the prelude's
+// functions that passes through an author function, and a call tree whose
+// total size passes maxRecordSteps.
+func recordCalls(c checked, inAuthor func(token.Pos) bool) []Diagnostic {
 	edges := map[*types.Func][]callEdge{}
-	var funcs []*types.Func
-	ast.Inspect(c.author, func(n ast.Node) bool {
-		fd, ok := n.(*ast.FuncDecl)
-		if !ok || fd.Name == nil || fd.Body == nil {
-			return true
-		}
-		obj, _ := c.info.Defs[fd.Name].(*types.Func)
-		if obj == nil || !inAuthor(obj.Pos()) {
-			return true
-		}
-		funcs = append(funcs, obj)
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
+	weight := map[*types.Func]int64{}
+	var authorFuncs []*types.Func
+	var entry *types.Func
+	files := []*ast.File{c.author}
+	if c.prelude != nil {
+		files = append(files, c.prelude)
+	}
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			fd, ok := decl.(*ast.FuncDecl)
+			if !ok || fd.Name == nil || fd.Body == nil {
+				continue
 			}
-			callee := resolveFunc(c.info, call.Fun)
-			if callee == nil || !inAuthor(callee.Pos()) {
-				return true
+			obj, _ := c.info.Defs[fd.Name].(*types.Func)
+			if obj == nil {
+				continue
 			}
-			edges[obj] = append(edges[obj], callEdge{callee: callee, pos: call.Pos()})
-			return true
-		})
-		return true
-	})
+			if inAuthor(obj.Pos()) {
+				authorFuncs = append(authorFuncs, obj)
+				if fd.Recv == nil && fd.Name.Name == "evaluate" {
+					entry = obj
+				}
+			}
+			var nodes int64
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if n == nil {
+					return false
+				}
+				nodes++
+				if call, ok := n.(*ast.CallExpr); ok {
+					if callee := resolveFunc(c.info, call.Fun); callee != nil {
+						edges[obj] = append(edges[obj], callEdge{callee: callee, pos: call.Pos()})
+					}
+				}
+				return true
+			})
+			weight[obj] = nodes
+		}
+	}
 
 	var d []Diagnostic
 	seen := map[string]bool{}
 	onStack := map[*types.Func]bool{}
 	done := map[*types.Func]bool{}
+	cyclic := false
+	// path holds the call sites from the first author function down to the
+	// current one, so a cycle is reported on an author line.
+	var path []callEdge
 	var dfs func(*types.Func)
 	dfs = func(f *types.Func) {
 		if done[f] {
@@ -288,15 +319,31 @@ func recordCycles(c checked, inAuthor func(token.Pos) bool) []Diagnostic {
 		}
 		onStack[f] = true
 		for _, e := range edges[f] {
-			if !onStack[e.callee] {
-				dfs(e.callee)
+			if _, declared := weight[e.callee]; !declared {
 				continue
 			}
+			if !onStack[e.callee] {
+				path = append(path, callEdge{callee: f, pos: e.pos})
+				dfs(e.callee)
+				path = path[:len(path)-1]
+				continue
+			}
+			cyclic = true
 			msg := fmt.Sprintf("%s calls %s, which calls back; %s", f.Name(), e.callee.Name(), msgRecord)
 			if e.callee == f {
 				msg = fmt.Sprintf("%s calls itself; %s", f.Name(), msgRecord)
 			}
-			diag := Diagnostic{Line: c.fset.Position(e.pos).Line, Message: msg}
+			pos := e.pos
+			if !inAuthor(pos) {
+				for i := len(path) - 1; i >= 0; i-- {
+					if inAuthor(path[i].pos) {
+						pos = path[i].pos
+						msg = fmt.Sprintf("%s calls %s, which calls back into %s; %s", path[i].callee.Name(), nextName(path, i, f), e.callee.Name(), msgRecord)
+						break
+					}
+				}
+			}
+			diag := Diagnostic{Line: c.fset.Position(pos).Line, Message: msg}
 			if !seen[diag.String()] {
 				seen[diag.String()] = true
 				d = append(d, diag)
@@ -305,25 +352,69 @@ func recordCycles(c checked, inAuthor func(token.Pos) bool) []Diagnostic {
 		onStack[f] = false
 		done[f] = true
 	}
-	for _, f := range funcs {
+	for _, f := range authorFuncs {
 		dfs(f)
+	}
+	if cyclic || entry == nil {
+		return d
+	}
+
+	cost := map[*types.Func]int64{}
+	var total func(*types.Func) int64
+	total = func(f *types.Func) int64 {
+		if n, ok := cost[f]; ok {
+			return n
+		}
+		n := weight[f]
+		for _, e := range edges[f] {
+			if _, declared := weight[e.callee]; !declared {
+				continue
+			}
+			n += total(e.callee)
+			if n > maxRecordSteps {
+				n = maxRecordSteps + 1
+				break
+			}
+		}
+		cost[f] = n
+		return n
+	}
+	if n := total(entry); n > maxRecordSteps {
+		d = append(d, Diagnostic{
+			Line:    c.fset.Position(entry.Pos()).Line,
+			Message: fmt.Sprintf("evaluate does more than %d steps per value once every call is counted; %s", maxRecordSteps, msgRecord),
+		})
 	}
 	return d
 }
 
+// nextName is the function called from path[i], which is the next frame
+// on the path or, at the end of it, the current function.
+func nextName(path []callEdge, i int, cur *types.Func) string {
+	if i+1 < len(path) {
+		return path[i+1].callee.Name()
+	}
+	return cur.Name()
+}
+
 func resolveFunc(info *types.Info, fun ast.Expr) *types.Func {
+	var f *types.Func
 	switch fun := unparen(fun).(type) {
 	case *ast.Ident:
-		f, _ := info.Uses[fun].(*types.Func)
-		return f
+		f, _ = info.Uses[fun].(*types.Func)
 	case *ast.SelectorExpr:
 		if s, ok := info.Selections[fun]; ok {
-			f, _ := s.Obj().(*types.Func)
-			return f
+			f, _ = s.Obj().(*types.Func)
+		} else {
+			f, _ = info.Uses[fun.Sel].(*types.Func)
 		}
-		f, _ := info.Uses[fun.Sel].(*types.Func)
-		return f
-	default:
+	case *ast.IndexExpr:
+		return resolveFunc(info, fun.X)
+	case *ast.IndexListExpr:
+		return resolveFunc(info, fun.X)
+	}
+	if f == nil {
 		return nil
 	}
+	return f.Origin()
 }
