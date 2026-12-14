@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dendrascience/dendra-code-library/lib/contract"
 )
 
 // A normal compile has to succeed under the default data limit. If it
@@ -66,13 +68,14 @@ func TestDataLimitStopsTinyGo(t *testing.T) {
 
 // bombSource asks the compiler for a 512 MiB constant. Without a limit,
 // TinyGo grows until the kernel kills it, which in a container takes the
-// whole server with it.
+// whole server with it. It is a payload_transform: the record_evaluate
+// source check refuses the array before TinyGo runs.
 const bombSource = `package main
 
 var big = [1 << 26]float64{1}
 
-func evaluate(in Value, ctx Context) Value {
-	return Double(big[0])
+func transform(in Row, ctx Context) (Row, bool) {
+	return in, big[0] == 1
 }
 `
 
@@ -86,7 +89,7 @@ func TestDataLimitStopsABomb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := c.Compile(context.Background(), recordContract(), []byte(bombSource))
+	res, err := c.Compile(context.Background(), contract.Contract{Type: "payload_transform"}, []byte(bombSource))
 	if err != nil {
 		t.Fatalf("the bomb returned an error instead of a diagnostic under %d bytes: %v", c.DataLimit, err)
 	}
