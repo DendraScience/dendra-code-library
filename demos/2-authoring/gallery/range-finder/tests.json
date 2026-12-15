@@ -6,6 +6,12 @@
     "want": { "double": 2.25 }
   },
   {
+    "name": "the level follows the mounting height",
+    "input": { "double": 0.5 },
+    "attributes": { "height": { "value": 2, "unit": "meter" } },
+    "want": { "double": 1.5 }
+  },
+  {
     "name": "the unit may be written another way",
     "input": { "double": 1 },
     "attributes": { "height": { "value": 3.5, "unit": "m" } },
