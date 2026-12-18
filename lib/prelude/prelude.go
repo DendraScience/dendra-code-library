@@ -10,6 +10,8 @@ import (
 	"go/format"
 	"strings"
 	"text/template"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/dendrascience/dendra-code-library/lib/abi"
 	"github.com/dendrascience/dendra-code-library/lib/contract"
@@ -117,9 +119,37 @@ func titleCase(s string) string {
 }
 
 // Entry is one line of the author guide.
+// Insert is the text pasted at the cursor. Empty means the row is shown
+// but is not a button: a signature, a method on a value, or a call that
+// needs arguments the author has to write.
 type Entry struct {
-	Name string // what the author types
-	Help string // one line
+	Name   string // what the author types
+	Help   string // one line
+	Insert string
+}
+
+// entry builds a guide row and decides whether it can be pasted.
+func entry(name, help string) Entry {
+	return Entry{Name: name, Help: help, Insert: insertText(name)}
+}
+
+// insertText is what the editor pastes for a guide name.
+// math.* pastes the import prefix. A ctx. name and a parameterless
+// constructor (Null(), Invalid()) paste themselves. A signature, a
+// method on a value (v.Null()), and a call with parameters
+// (Double(v float64)) paste nothing.
+func insertText(name string) string {
+	if name == "math.*" {
+		return "math."
+	}
+	if strings.HasPrefix(name, "ctx.") && !strings.Contains(name, " ") {
+		return name
+	}
+	r, _ := utf8.DecodeRuneInString(name)
+	if unicode.IsUpper(r) && strings.HasSuffix(name, "()") {
+		return name
+	}
+	return ""
 }
 
 // Section groups guide entries.
@@ -136,51 +166,51 @@ func Guide(c contract.Contract) []Section {
 	switch p {
 	case abi.ProfileRecordEvaluate:
 		g = append(g, Section{"The function you write", []Entry{
-			{"func evaluate(in Value, ctx Context) Value", fmt.Sprintf("Called once per value. Return a %s, Null() for no value, or Invalid() when the value can't be computed.", c.OutputType)},
+			entry("func evaluate(in Value, ctx Context) Value", fmt.Sprintf("Called once per value. Return a %s, Null() for no value, or Invalid() when the value can't be computed.", c.OutputType)),
 		}})
 	case abi.ProfilePayloadTransform:
 		g = append(g, Section{"The function you write", []Entry{
-			{"func transform(in Row, ctx Context) (Row, bool)", "Called once per inbound record. Return the rewritten row and true, or false to reject the record."},
+			entry("func transform(in Row, ctx Context) (Row, bool)", "Called once per inbound record. Return the rewritten row and true, or false to reject the record."),
 		}})
 	case abi.ProfileTestHarness:
 		g = append(g, Section{"The function you write", []Entry{
-			{"func tests(t *T)", "Declare examples and rules for one library function. Runs once."},
+			entry("func tests(t *T)", "Declare examples and rules for one library function. Runs once."),
 		}})
 	}
 	values := []Entry{
-		{"Null()", "No value. Different from Double(0). Shows as a gap."},
+		entry("Null()", "No value. Different from Double(0). Shows as a gap."),
 	}
 	if p != abi.ProfilePayloadTransform {
-		values = append(values, Entry{"Invalid()", "The value can't be computed for this input, such as a reading out of the sensor's range. Shown in the data as invalid, not as a gap."})
+		values = append(values, entry("Invalid()", "The value can't be computed for this input, such as a reading out of the sensor's range. Shown in the data as invalid, not as a gap."))
 	}
 	values = append(values,
-		Entry{"Double(v float64)", "A number."},
-		Entry{"Integer(v int64)", "A whole number."},
-		Entry{"Boolean(v bool)", "True or false."},
-		Entry{"String(v string)", "Text, at most 4096 bytes."},
-		Entry{"Time(unixMilli int64)", "A date and time, in milliseconds since 1970 UTC."},
-		Entry{"v.Null()", "True when v is no value."},
+		entry("Double(v float64)", "A number."),
+		entry("Integer(v int64)", "A whole number."),
+		entry("Boolean(v bool)", "True or false."),
+		entry("String(v string)", "Text, at most 4096 bytes."),
+		entry("Time(unixMilli int64)", "A date and time, in milliseconds since 1970 UTC."),
+		entry("v.Null()", "True when v is no value."),
 	)
 	if p != abi.ProfilePayloadTransform {
-		values = append(values, Entry{"v.Invalid()", "True when v is Invalid()."})
+		values = append(values, entry("v.Invalid()", "True when v is Invalid()."))
 	}
 	values = append(values,
-		Entry{"v.Type()", "FieldTypeDouble, FieldTypeInteger, FieldTypeBoolean, FieldTypeString, FieldTypeDate, FieldTypeTime, or FieldTypeDatetime."},
-		Entry{"v.Double(), v.Integer(), v.Boolean(), v.String(), v.Time()", "The value as that type. Stops the function when v is Null(), Invalid(), or holds another type; Double() also reads an Integer."},
+		entry("v.Type()", "FieldTypeDouble, FieldTypeInteger, FieldTypeBoolean, FieldTypeString, FieldTypeDate, FieldTypeTime, or FieldTypeDatetime."),
+		entry("v.Double(), v.Integer(), v.Boolean(), v.String(), v.Time()", "The value as that type. Stops the function when v is Null(), Invalid(), or holds another type; Double() also reads an Integer."),
 	)
 	g = append(g, Section{"Values", values})
 	if p == abi.ProfilePayloadTransform {
 		g = append(g, Section{"Rows", []Entry{
-			{"in.Get(name)", "A field's value, or Null() when the row has no such field."},
-			{"in.Has(name)", "True when the row has the field."},
-			{"in.Names()", "The row's field names, in order."},
-			{"in.Set(name, v)", "Replace a field's value, or add the field."},
-			{"in.Delete(name)", "Remove a field."},
-			{"in.Rename(from, to)", "Rename a field and keep its place."},
+			entry("in.Get(name)", "A field's value, or Null() when the row has no such field."),
+			entry("in.Has(name)", "True when the row has the field."),
+			entry("in.Names()", "The row's field names, in order."),
+			entry("in.Set(name, v)", "Replace a field's value, or add the field."),
+			entry("in.Delete(name)", "Remove a field."),
+			entry("in.Rename(from, to)", "Rename a field and keep its place."),
 		}})
 	}
 	if p != abi.ProfileTestHarness {
-		ctx := []Entry{{"ctx.TimeUnixMilli", "The record time, in milliseconds since 1970 UTC."}}
+		ctx := []Entry{entry("ctx.TimeUnixMilli", "The record time, in milliseconds since 1970 UTC.")}
 		var hasDelta, hasRange bool
 		for _, a := range c.Attributes {
 			switch a.Type {
@@ -201,36 +231,36 @@ func Guide(c contract.Contract) []Section {
 			default:
 				help += ", optional: Null() when the datastream does not set it"
 			}
-			ctx = append(ctx, Entry{"ctx.Attributes." + contract.AccessorName(a.Name) + "()", help + ")."})
+			ctx = append(ctx, entry("ctx.Attributes."+contract.AccessorName(a.Name)+"()", help+")."))
 		}
 		if hasDelta {
-			ctx = append(ctx, Entry{
+			ctx = append(ctx, entry(
 				"d.Null(), d.First(), d.Second()",
 				"A Delta. First is double_value1 and Second is double_value2, each a double Value. Both are Null() when d.Null() is true, not the number 0.",
-			})
+			))
 		}
 		if hasRange {
-			ctx = append(ctx, Entry{
+			ctx = append(ctx, entry(
 				"r.Null(), r.First(), r.Second()",
 				"A Range. First is double_value1 and Second is double_value2, each a double Value. Both are Null() when r.Null() is true, not the number 0.",
-			})
+			))
 		}
 		g = append(g, Section{"Context", ctx})
 	} else {
 		g = append(g, Section{"Test harness", []Entry{
-			{"t.Example(name, input)", "One case. Chain .Attr(name, v), .At(unixMilli), then one of the expectations."},
-			{".Want(v)", "Expect exactly v."},
-			{".WantNear(v, tolerance)", "Expect a number within tolerance of v."},
-			{".WantNull()", "Expect no value."},
-			{".WantInvalid()", "Expect Invalid()."},
-			{"t.Property(name, inputs, func(in, out Value) bool)", "A rule that must hold for every input. Chain .Attr and .At as for examples."},
-			{"Sweep(from, to, step)", "Double inputs from `from` to `to`, inclusive. At most 10,000."},
-			{"Values(v...)", "Exactly these inputs."},
+			entry("t.Example(name, input)", "One case. Chain .Attr(name, v), .At(unixMilli), then one of the expectations."),
+			entry(".Want(v)", "Expect exactly v."),
+			entry(".WantNear(v, tolerance)", "Expect a number within tolerance of v."),
+			entry(".WantNull()", "Expect no value."),
+			entry(".WantInvalid()", "Expect Invalid()."),
+			entry("t.Property(name, inputs, func(in, out Value) bool)", "A rule that must hold for every input. Chain .Attr and .At as for examples."),
+			entry("Sweep(from, to, step)", "Double inputs from `from` to `to`, inclusive. At most 10,000."),
+			entry("Values(v...)", "Exactly these inputs."),
 		}})
 	}
 	g = append(g, Section{"Also", []Entry{
-		{"log(msg string)", "Write a line to the test report. Dropped when the function runs in a query."},
-		{"math.*", "Go's math package is the only import allowed."},
+		entry("log(msg string)", "Write a line to the test report. Dropped when the function runs in a query."),
+		entry("math.*", "Go's math package is the only import allowed."),
 	}})
 	return g
 }
