@@ -177,40 +177,21 @@ func Guide(c contract.Contract) []Section {
 			entry("func tests(t *T)", "Declare examples and rules for one library function. Runs once."),
 		}})
 	}
-	values := []Entry{
-		entry("Null()", "No value. Different from Double(0). Shows as a gap."),
+	reading := []Entry{
+		entry("v.Double()", "The value as a float64, for arithmetic. Stops the function when v is Null(), Invalid(), or another type; also reads an Integer."),
+		entry("v.Integer()", "The value as an int64. Stops the function when v is Null(), Invalid(), or another type."),
+		entry("v.Boolean()", "The value as a bool. Stops the function when v is Null(), Invalid(), or another type."),
+		entry("v.String()", "The value as a string. Stops the function when v is Null(), Invalid(), or another type."),
+		entry("v.Time()", "The value as a date and time, in milliseconds since 1970 UTC. Stops the function when v is Null(), Invalid(), or another type."),
+		entry("v.Null()", "True when v is no value. Check this before reading a value that may be empty."),
 	}
 	if p != abi.ProfilePayloadTransform {
-		values = append(values, entry("Invalid()", "The value can't be computed for this input, such as a reading out of the sensor's range. Shown in the data as invalid, not as a gap."))
+		reading = append(reading, entry("v.Invalid()", "True when v is Invalid()."))
 	}
-	values = append(values,
-		entry("Double(v float64)", "A number."),
-		entry("Integer(v int64)", "A whole number."),
-		entry("Boolean(v bool)", "True or false."),
-		entry("String(v string)", "Text, at most 4096 bytes."),
-		entry("Time(unixMilli int64)", "A date and time, in milliseconds since 1970 UTC."),
-		entry("v.Null()", "True when v is no value."),
-	)
-	if p != abi.ProfilePayloadTransform {
-		values = append(values, entry("v.Invalid()", "True when v is Invalid()."))
-	}
-	values = append(values,
+	reading = append(reading,
 		entry("v.Type()", "FieldTypeDouble, FieldTypeInteger, FieldTypeBoolean, FieldTypeString, FieldTypeDate, FieldTypeTime, or FieldTypeDatetime."),
-		entry("v.Double(), v.Integer(), v.Boolean(), v.String(), v.Time()", "The value as that type. Stops the function when v is Null(), Invalid(), or holds another type; Double() also reads an Integer."),
 	)
-	g = append(g, Section{"Values", values})
-	if p == abi.ProfilePayloadTransform {
-		g = append(g, Section{"Rows", []Entry{
-			entry("in.Get(name)", "A field's value, or Null() when the row has no such field."),
-			entry("in.Has(name)", "True when the row has the field."),
-			entry("in.Names()", "The row's field names, in order."),
-			entry("in.Set(name, v)", "Replace a field's value, or add the field."),
-			entry("in.Delete(name)", "Remove a field."),
-			entry("in.Rename(from, to)", "Rename a field and keep its place."),
-		}})
-	}
 	if p != abi.ProfileTestHarness {
-		ctx := []Entry{entry("ctx.TimeUnixMilli", "The record time, in milliseconds since 1970 UTC.")}
 		var hasDelta, hasRange bool
 		for _, a := range c.Attributes {
 			switch a.Type {
@@ -223,29 +204,54 @@ func Guide(c contract.Contract) []Section {
 			if a.UnitName != "" {
 				help += ", in " + a.UnitName
 			}
-			switch {
-			case a.Required:
+			if a.Required {
 				help += ", required"
-			case a.Type == "delta_with_unit" || a.Type == "range_with_unit":
+			} else {
 				help += ", optional: Null() is true when the datastream does not set it"
-			default:
-				help += ", optional: Null() when the datastream does not set it"
 			}
-			ctx = append(ctx, entry("ctx.Attributes."+contract.AccessorName(a.Name)+"()", help+")."))
+			reading = append(reading, entry("ctx.Attributes."+contract.AccessorName(a.Name)+"()", help+")."))
 		}
 		if hasDelta {
-			ctx = append(ctx, entry(
+			reading = append(reading, entry(
 				"d.Null(), d.First(), d.Second()",
 				"A Delta. First is double_value1 and Second is double_value2, each a double Value. Both are Null() when d.Null() is true, not the number 0.",
 			))
 		}
 		if hasRange {
-			ctx = append(ctx, entry(
+			reading = append(reading, entry(
 				"r.Null(), r.First(), r.Second()",
 				"A Range. First is double_value1 and Second is double_value2, each a double Value. Both are Null() when r.Null() is true, not the number 0.",
 			))
 		}
-		g = append(g, Section{"Context", ctx})
+	}
+	g = append(g, Section{"Reading the input", reading})
+
+	returning := []Entry{
+		entry("Double(v float64)", "Wraps a number as the Value you return: return Double(x)."),
+		entry("Integer(v int64)", "Wraps a whole number as the Value you return: return Integer(n)."),
+		entry("Boolean(v bool)", "Wraps true or false as the Value you return: return Boolean(ok)."),
+		entry("String(v string)", "Wraps text (at most 4096 bytes) as the Value you return: return String(s)."),
+		entry("Time(unixMilli int64)", "Wraps a date and time (milliseconds since 1970 UTC) as the Value you return: return Time(ms)."),
+		entry("Null()", "Returns no value. Different from Double(0). Shows as a gap."),
+	}
+	if p != abi.ProfilePayloadTransform {
+		returning = append(returning, entry("Invalid()", "Returns Invalid() when the value can't be computed for this input, such as a reading out of the sensor's range. Shown as invalid, not as a gap."))
+	}
+	g = append(g, Section{"Returning a result", returning})
+	if p == abi.ProfilePayloadTransform {
+		g = append(g, Section{"Rows", []Entry{
+			entry("in.Get(name)", "A field's value, or Null() when the row has no such field."),
+			entry("in.Has(name)", "True when the row has the field."),
+			entry("in.Names()", "The row's field names, in order."),
+			entry("in.Set(name, v)", "Replace a field's value, or add the field."),
+			entry("in.Delete(name)", "Remove a field."),
+			entry("in.Rename(from, to)", "Rename a field and keep its place."),
+		}})
+	}
+	if p != abi.ProfileTestHarness {
+		g = append(g, Section{"Context", []Entry{
+			entry("ctx.TimeUnixMilli", "The record time, in milliseconds since 1970 UTC."),
+		}})
 	} else {
 		g = append(g, Section{"Test harness", []Entry{
 			entry("t.Example(name, input)", "One case. Chain .Attr(name, v), .At(unixMilli), then one of the expectations."),

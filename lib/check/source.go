@@ -13,11 +13,13 @@ import (
 )
 
 // Diagnostic is one problem, on a line of the author file. Line 0 means the
-// problem is not on a particular line.
+// problem is not on a particular line. Original holds Go's wording when a
+// rewrite replaced Message, and is empty otherwise.
 type Diagnostic struct {
-	Line    int    `json:"line"`
-	Column  int    `json:"column,omitempty"`
-	Message string `json:"message"`
+	Line     int    `json:"line"`
+	Column   int    `json:"column,omitempty"`
+	Message  string `json:"message"`
+	Original string `json:"original,omitempty"`
 }
 
 func (d Diagnostic) String() string {

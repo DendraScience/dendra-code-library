@@ -206,11 +206,16 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 	if err != nil {
 		return nil, err
 	}
+	attrs := make([]string, len(con.Attributes))
+	for i, a := range con.Attributes {
+		attrs[i] = contract.AccessorName(a.Name)
+	}
 	// Rules are the source check, including the record-only rules once the
 	// profile is known. A type error is left for TinyGo, which reports it
 	// on the author's line.
 	k := check.New(authorName, pre)
 	k.Profile = con.Profile().String()
+	k.Attributes = attrs
 	if d := k.Rules(author); len(d) > 0 {
 		return &Result{Diagnostics: d}, nil
 	}
@@ -272,7 +277,7 @@ func (c *Compiler) Compile(ctx context.Context, con contract.Contract, author []
 		if len(d) == 0 {
 			return nil, fmt.Errorf("tinygo build failed without a diagnostic: %v\n%s", err, out)
 		}
-		return &Result{Diagnostics: d}, nil
+		return &Result{Diagnostics: check.Rewrite(d, author, attrs)}, nil
 	}
 	wasm, err := os.ReadFile(filepath.Join(dir, "module.wasm"))
 	if err != nil {

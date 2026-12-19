@@ -31,6 +31,9 @@ func load(t testing.TB, name string) (*Checker, []byte) {
 	}
 	k := New(prelude.AuthorFile(c.Profile()), pre)
 	k.Profile = c.Type
+	for _, a := range c.Attributes {
+		k.Attributes = append(k.Attributes, contract.AccessorName(a.Name))
+	}
 	src, err := os.ReadFile(filepath.Join(gallery, name, "evaluate.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,15 +58,15 @@ func TestGalleryClean(t *testing.T) {
 
 func TestMistakes(t *testing.T) {
 	k, src := load(t, "rating-curve")
-	for _, c := range []struct{ name, from, to, want string }{
-		{"misspelled attribute", "a.Cr()", "a.CR()", "but does have method Cr"},
-		{"python power", "math.Pow(stage-a.ZeroFlow().Double(), a.Exponent().Double())", "(stage-a.ZeroFlow().Double()) ** a.Exponent().Double()", "cannot indirect"},
-		{"number returned as Value", "return Null()", "return 0.0", "as Value value in return statement"},
-		{"import", `import "math"`, `import "strings"`, `import "strings" is not allowed`},
-		{"directive", "func evaluate", "//export evaluate\nfunc evaluate", "compiler directives"},
-		{"wrong signature", "func evaluate(in Value, ctx Context) Value", "func evaluate(in float64, ctx Context) Value", "must have exactly this signature"},
-		{"python colon", "if stage < a.ZeroFlow().Double() {", "if stage < a.ZeroFlow().Double():", "illegal label declaration"},
-		{"None", "return Null()", "return None", "undefined: None"},
+	for _, c := range []struct{ name, from, to, want, orig string }{
+		{"misspelled attribute", "a.Cr()", "a.CR()", "Did you mean Cr?", "but does have method Cr"},
+		{"python power", "math.Pow(stage-a.ZeroFlow().Double(), a.Exponent().Double())", "(stage-a.ZeroFlow().Double()) ** a.Exponent().Double()", "no ** operator", "cannot indirect"},
+		{"number returned as Value", "return Null()", "return 0.0", "return Double(…)", "as Value value in return statement"},
+		{"import", `import "math"`, `import "strings"`, `import "strings" is not allowed`, ""},
+		{"directive", "func evaluate", "//export evaluate\nfunc evaluate", "compiler directives", ""},
+		{"wrong signature", "func evaluate(in Value, ctx Context) Value", "func evaluate(in float64, ctx Context) Value", "must have exactly this signature", ""},
+		{"python colon", "if stage < a.ZeroFlow().Double() {", "if stage < a.ZeroFlow().Double():", "colon after if", "illegal label declaration"},
+		{"None", "return Null()", "return None", "Null()", "undefined: None"},
 	} {
 		start := time.Now()
 		d := k.Check([]byte(strings.Replace(string(src), c.from, c.to, 1)))
@@ -71,6 +74,12 @@ func TestMistakes(t *testing.T) {
 		if i < 0 {
 			t.Errorf("%s: %+v", c.name, d)
 			continue
+		}
+		if c.orig == "" && d[i].Original != "" {
+			t.Errorf("%s: unexpected original %q", c.name, d[i].Original)
+		}
+		if c.orig != "" && !strings.Contains(d[i].Original, c.orig) {
+			t.Errorf("%s: original %q, want %q", c.name, d[i].Original, c.orig)
 		}
 		t.Logf("%-24s %5s  %s", c.name, time.Since(start).Round(100*time.Microsecond), d[i])
 	}

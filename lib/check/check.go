@@ -49,10 +49,13 @@ type Checker struct {
 	// applies the rules every profile shares. record_evaluate also refuses
 	// loops and work that grows with the data, which is what lets that
 	// profile run without cancellation.
-	Profile  string
-	prelude  []byte
-	math     *types.Package
-	mathFset *token.FileSet
+	Profile string
+	// Attributes are the contract's attribute accessor names (such as Cr and
+	// ZeroFlow), used to suggest valid attributes in rewritten diagnostics.
+	Attributes []string
+	prelude    []byte
+	math       *types.Package
+	mathFset   *token.FileSet
 }
 
 // New checks files named authorName against prelude. prelude is the source
@@ -161,7 +164,7 @@ func hasDiag(list []Diag, d Diag) bool {
 // Check returns the author file's problems, in author terms: the source
 // rules and the type checker's own errors.
 func (k *Checker) Check(src []byte) []Diag {
-	return sortedDiags(k.run(src).diags)
+	return Rewrite(sortedDiags(k.run(src).diags), src, k.Attributes)
 }
 
 // Rules returns the source-rule problems and nothing else. A type error
@@ -171,9 +174,9 @@ func (k *Checker) Check(src []byte) []Diag {
 func (k *Checker) Rules(src []byte) []Diag {
 	c := k.run(src)
 	if len(c.rules) > 0 {
-		return sortedDiags(c.rules)
+		return Rewrite(sortedDiags(c.rules), src, k.Attributes)
 	}
-	return sortedDiags(c.parse)
+	return Rewrite(sortedDiags(c.parse), src, k.Attributes)
 }
 
 func sortedDiags(d []Diag) []Diag {
